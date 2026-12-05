@@ -2,32 +2,103 @@
 
 /*
  * Design tokens (docs/project.md §13). The single source for colors, radius,
- * shadows and blur. Every page uses these through Tailwind utilities
- * (e.g. bg-background, text-foreground, rounded-panel, shadow-glass, backdrop-blur-glass).
- * Placeholder values: real styling comes in later phases.
+ * shadows and blur. Components use them only through Tailwind utilities
+ * (bg-background, text-foreground, bg-glass, border-border, rounded-panel,
+ * shadow-glass, backdrop-blur-glass, ...). Never hardcode a color in a component.
+ *
+ * Two sets share the same names:
+ * - light (default, :root): the dashboard.
+ * - dark (`.dark` or `[data-theme="dark"]` on any ancestor): the landing page.
  */
+
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
+
+/* Light set: the dashboard. Monochrome with translucent glass. */
+:root {
+  --aw-background: #f5f5f5;
+  --aw-foreground: #0a0a0a;
+  --aw-muted: #6b6b6b;
+  --aw-surface: rgb(10 10 10 / 0.05);
+  --aw-surface-hover: rgb(10 10 10 / 0.08);
+  --aw-border: rgb(10 10 10 / 0.1);
+  --aw-border-strong: rgb(10 10 10 / 0.2);
+  --aw-glass: rgb(255 255 255 / 0.62);
+  --aw-glass-strong: rgb(255 255 255 / 0.85);
+  --aw-overlay: rgb(10 10 10 / 0.3);
+  --aw-primary: #0a0a0a;
+  --aw-primary-foreground: #fafafa;
+  --aw-ring: rgb(10 10 10 / 0.35);
+  --aw-backdrop-1: rgb(10 10 10 / 0.06);
+  --aw-backdrop-2: rgb(10 10 10 / 0.04);
+
+  --aw-shadow-glass: 0 1px 0 rgb(255 255 255 / 0.7) inset, 0 8px 32px rgb(0 0 0 / 0.06);
+  --aw-shadow-elevated: 0 1px 0 rgb(255 255 255 / 0.7) inset, 0 16px 48px rgb(0 0 0 / 0.14);
+
+  color-scheme: light;
+}
+
+/* Dark set: the landing page. */
+.dark,
+[data-theme="dark"] {
+  --aw-background: #050505;
+  --aw-foreground: #fafafa;
+  --aw-muted: #a3a3a3;
+  --aw-surface: rgb(255 255 255 / 0.06);
+  --aw-surface-hover: rgb(255 255 255 / 0.1);
+  --aw-border: rgb(255 255 255 / 0.12);
+  --aw-border-strong: rgb(255 255 255 / 0.24);
+  --aw-glass: rgb(255 255 255 / 0.06);
+  --aw-glass-strong: rgb(20 20 20 / 0.8);
+  --aw-overlay: rgb(0 0 0 / 0.55);
+  --aw-primary: #fafafa;
+  --aw-primary-foreground: #0a0a0a;
+  --aw-ring: rgb(255 255 255 / 0.4);
+  --aw-backdrop-1: rgb(255 255 255 / 0.08);
+  --aw-backdrop-2: rgb(255 255 255 / 0.05);
+
+  --aw-shadow-glass: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 8px 32px rgb(0 0 0 / 0.5);
+  --aw-shadow-elevated: 0 1px 0 rgb(255 255 255 / 0.08) inset, 0 16px 48px rgb(0 0 0 / 0.7);
+
+  color-scheme: dark;
+}
+
+/* Expose the tokens to Tailwind. `inline` makes utilities read the variables, so they follow the theme. */
+@theme inline {
+  --color-background: var(--aw-background);
+  --color-foreground: var(--aw-foreground);
+  --color-muted: var(--aw-muted);
+  --color-surface: var(--aw-surface);
+  --color-surface-hover: var(--aw-surface-hover);
+  --color-border: var(--aw-border);
+  --color-border-strong: var(--aw-border-strong);
+  --color-glass: var(--aw-glass);
+  --color-glass-strong: var(--aw-glass-strong);
+  --color-overlay: var(--aw-overlay);
+  --color-primary: var(--aw-primary);
+  --color-primary-foreground: var(--aw-primary-foreground);
+  --color-ring: var(--aw-ring);
+
+  --shadow-glass: var(--aw-shadow-glass);
+  --shadow-elevated: var(--aw-shadow-elevated);
+}
+
 @theme {
-  /* Colors: black and white, with translucent glass surfaces */
-  --color-background: #ffffff;
-  --color-foreground: #0a0a0a;
-  --color-muted: #737373;
-  --color-border: rgb(10 10 10 / 0.1);
-  --color-glass: rgb(255 255 255 / 0.6);
-  --color-glass-dark: rgb(10 10 10 / 0.6);
-
   /* Radius */
-  --radius-control: 0.5rem;
-  --radius-panel: 1rem;
+  --radius-control: 0.625rem;
+  --radius-panel: 1.25rem;
+  --radius-pill: 9999px;
 
-  /* Shadows */
-  --shadow-glass: 0 8px 32px rgb(0 0 0 / 0.08);
-  --shadow-elevated: 0 16px 48px rgb(0 0 0 / 0.16);
-
-  /* Blur */
+  /* Blur (backdrop-blur-glass, backdrop-blur-glass-strong) */
   --blur-glass: 16px;
+  --blur-glass-strong: 28px;
 }
 
 body {
-  background: var(--color-background);
-  color: var(--color-foreground);
+  background-color: var(--aw-background);
+  /* Soft monochrome light behind the glass, so the blur has something to show. */
+  background-image:
+    radial-gradient(60rem 40rem at 10% -10%, var(--aw-backdrop-1), transparent 70%),
+    radial-gradient(50rem 36rem at 110% 10%, var(--aw-backdrop-2), transparent 70%);
+  background-attachment: fixed;
+  color: var(--aw-foreground);
 }

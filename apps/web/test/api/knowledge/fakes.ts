@@ -47,7 +47,18 @@ export interface StorageState {
   removed: string[];
   signed: string[];
   failSignedUrl: boolean;
+  /** Storage outages (not a missing file) for info, download and remove. */
+  failInfo: boolean;
+  failDownload: boolean;
+  failRemove: boolean;
 }
+
+/** What Storage answers for a missing object: HTTP 400 with `statusCode: "404"`. */
+const missingObject = () =>
+  Object.assign(new Error("Object not found"), { status: 400, statusCode: "404" });
+/** A Storage outage. */
+const storageDown = () =>
+  Object.assign(new Error("storage down"), { status: 503, statusCode: "503" });
 
 /** A Supabase client fake (tables, rpc and Storage) driven by `respond`. */
 export function fakeClient(
@@ -61,6 +72,9 @@ export function fakeClient(
     removed: [],
     signed: [],
     failSignedUrl: false,
+    failInfo: false,
+    failDownload: false,
+    failRemove: false,
   };
   const client = {
     from: vi.fn((table: string) => fakeQuery(table, respond, queries)),
@@ -83,18 +97,21 @@ export function fakeClient(
           };
         },
         info: async (key: string) => {
+          if (storage.failInfo) return { data: null, error: storageDown() };
           const file = storage.files.get(key);
           return file
             ? { data: { size: file.byteLength }, error: null }
-            : { data: null, error: new Error("Object not found") };
+            : { data: null, error: missingObject() };
         },
         download: async (key: string) => {
+          if (storage.failDownload) return { data: null, error: storageDown() };
           const file = storage.files.get(key);
           return file
             ? { data: new Blob([file.slice().buffer as ArrayBuffer]), error: null }
-            : { data: null, error: new Error("Object not found") };
+            : { data: null, error: missingObject() };
         },
         remove: async (keys: string[]) => {
+          if (storage.failRemove) return { data: null, error: storageDown() };
           storage.removed.push(...keys);
           for (const key of keys) storage.files.delete(key);
           return { data: [], error: null };

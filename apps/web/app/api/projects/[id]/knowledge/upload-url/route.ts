@@ -8,7 +8,11 @@ import {
 import type { CreateUploadUrlResponse } from "@askwell/shared";
 import { ensureAccount } from "../../../../../../lib/accounts/ensure-account";
 import { KNOWLEDGE_BUCKET } from "../../../../../../lib/knowledge/process-source";
-import { reserveSource, sourceLimitMessage } from "../../../../../../lib/knowledge/reserve";
+import {
+  releaseReservation,
+  reserveSource,
+  sourceLimitMessage,
+} from "../../../../../../lib/knowledge/reserve";
 import { SOURCE_COLUMNS, toKnowledgeSource } from "../../../../../../lib/knowledge/source";
 import { getOwnedProject } from "../../../../../../lib/projects/get-owned-project";
 import {
@@ -57,29 +61,33 @@ export async function POST(request: Request, context: Context): Promise<Response
     });
     if (!reservation.accepted) return errorResponse("plan_limit", sourceLimitMessage(plan));
 
-    const upload = await db.storage.from(KNOWLEDGE_BUCKET).createSignedUploadUrl(storageKey);
-    if (upload.error) {
-      // Give the slot back: without an upload URL the reservation is useless.
-      await db.from("knowledge_sources").delete().eq("id", reservation.sourceId);
-      throw upload.error;
+    // Without the answer the owner can't use the reservation: any failure from here
+    // gives the slot back. If that fails too, the `uploading` row is logged and
+    // reclaimed by the next reservation after 2 hours.
+    try {
+      const upload = await db.storage.from(KNOWLEDGE_BUCKET).createSignedUploadUrl(storageKey);
+      if (upload.error) throw upload.error;
+
+      const { data, error } = await db
+        .from("knowledge_sources")
+        .select(SOURCE_COLUMNS)
+        .eq("id", reservation.sourceId)
+        .single();
+      if (error) throw error;
+
+      const body: CreateUploadUrlResponse = {
+        source: toKnowledgeSource(data),
+        upload: {
+          signedUrl: upload.data.signedUrl,
+          path: upload.data.path,
+          token: upload.data.token,
+        },
+      };
+      return Response.json(body, { status: 201 });
+    } catch (error) {
+      await releaseReservation(db, reservation.sourceId);
+      throw error;
     }
-
-    const { data, error } = await db
-      .from("knowledge_sources")
-      .select(SOURCE_COLUMNS)
-      .eq("id", reservation.sourceId)
-      .single();
-    if (error) throw error;
-
-    const body: CreateUploadUrlResponse = {
-      source: toKnowledgeSource(data),
-      upload: {
-        signedUrl: upload.data.signedUrl,
-        path: upload.data.path,
-        token: upload.data.token,
-      },
-    };
-    return Response.json(body, { status: 201 });
   } catch (error) {
     return unexpectedError(error, "POST /api/projects/:id/knowledge/upload-url");
   }

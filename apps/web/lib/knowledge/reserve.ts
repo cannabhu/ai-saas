@@ -43,11 +43,47 @@ export async function reserveSource(
     : { accepted: false };
 }
 
-/** Deletes files from the knowledge bucket. Logs a failure (keys only) and carries on. */
+/**
+ * Deletes files from the knowledge bucket, best effort: logs a failure (keys only)
+ * and carries on. Only for files whose source row is already gone (reclaimed
+ * reservations); use `removeFilesOrThrow` while a row still records the key.
+ */
 export async function removeFiles(db: ServiceClient, keys: readonly string[]): Promise<void> {
+  try {
+    await removeFilesOrThrow(db, keys);
+  } catch (error) {
+    console.error("Knowledge files not deleted", { keys, error: errorName(error) });
+  }
+}
+
+/**
+ * Deletes files from the knowledge bucket and throws if Storage refuses, so the
+ * caller keeps the source row (and its key) for a retry. A missing file counts as
+ * deleted, so retrying is safe.
+ */
+export async function removeFilesOrThrow(
+  db: ServiceClient,
+  keys: readonly string[],
+): Promise<void> {
   if (keys.length === 0) return;
   const { error } = await db.storage.from(KNOWLEDGE_BUCKET).remove([...keys]);
-  if (error) console.error("Knowledge files not deleted", { keys, error: error.name });
+  if (error) throw error;
+}
+
+/**
+ * Gives back a reservation whose request failed before answering: deletes the
+ * source row. Returns false (and logs the id) if that fails too. An `uploading` row
+ * is then reclaimed by the next reservation after 2 hours.
+ */
+export async function releaseReservation(db: ServiceClient, sourceId: string): Promise<boolean> {
+  const { error } = await db.from("knowledge_sources").delete().eq("id", sourceId);
+  if (!error) return true;
+  console.error("Knowledge reservation not released", { sourceId, error: errorName(error) });
+  return false;
+}
+
+function errorName(error: unknown): string {
+  return error instanceof Error ? error.name : "UnknownError";
 }
 
 /** The 403 message when the plan's source limit is reached. */

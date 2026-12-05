@@ -3,7 +3,11 @@ import { createTextKnowledgeInputSchema, projectIdParamsSchema } from "@askwell/
 import type { CreateTextKnowledgeResponse } from "@askwell/shared";
 import { ensureAccount } from "../../../../../lib/accounts/ensure-account";
 import { processSource } from "../../../../../lib/knowledge/process-source";
-import { reserveSource, sourceLimitMessage } from "../../../../../lib/knowledge/reserve";
+import {
+  releaseReservation,
+  reserveSource,
+  sourceLimitMessage,
+} from "../../../../../lib/knowledge/reserve";
 import { SOURCE_COLUMNS, toKnowledgeSource } from "../../../../../lib/knowledge/source";
 import { getOwnedProject } from "../../../../../lib/projects/get-owned-project";
 import {
@@ -47,15 +51,20 @@ export async function POST(request: Request, context: Context): Promise<Response
     });
     if (!reservation.accepted) return errorResponse("plan_limit", sourceLimitMessage(plan));
 
+    const { sourceId } = reservation;
+    const text = input.data.content;
     const { data, error } = await db
       .from("knowledge_sources")
       .select(SOURCE_COLUMNS)
-      .eq("id", reservation.sourceId)
+      .eq("id", sourceId)
       .single();
-    if (error) throw error;
+    if (error) {
+      // The text lives only in this request: give the slot back. If that fails too,
+      // process it anyway so the row ends `ready` or `failed`, never stuck `processing`.
+      if (!(await releaseReservation(db, sourceId))) after(() => processSource(sourceId, { text }));
+      throw error;
+    }
 
-    const { sourceId } = reservation;
-    const text = input.data.content;
     after(() => processSource(sourceId, { text }));
 
     const body: CreateTextKnowledgeResponse = { source: toKnowledgeSource(data) };

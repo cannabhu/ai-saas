@@ -1,10 +1,11 @@
 import { Panel } from "../ui/panel";
 import { Brand } from "./brand";
 import { MobileNav } from "./mobile-nav";
+import { UserMenu } from "./user-menu";
 
 /**
  * The header above the page content. Below 768 px it carries the menu button and app name.
- * The `user-menu` slot on the right is where the Clerk user button goes (a later task).
+ * The `user-menu` slot on the right holds Clerk's user button.
  */
 export function TopBar() {
   return (
@@ -17,7 +18,9 @@ export function TopBar() {
         <Brand />
       </div>
       <div className="flex-1" />
-      <div data-slot="user-menu" className="flex min-w-9 items-center justify-end" />
+      <div data-slot="user-menu" className="flex min-w-9 items-center justify-end">
+        <UserMenu />
+      </div>
     </Panel>
   );
 }

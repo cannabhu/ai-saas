@@ -1,2 +1,3 @@
-// Placeholder. Phase 1 adds the generated Supabase types (types.ts) and the pglite test helper.
-export {};
+// Entry point. Import the generated types from "@askwell/db/types"
+// and the pglite test helper from "@askwell/db/supabase-pglite".
+export type { Database } from "../types";

@@ -7,7 +7,10 @@ const redirect = vi.fn((url: string) => {
 });
 
 vi.mock("server-only", () => ({}));
-vi.mock("next/navigation", () => ({ usePathname: () => "/dashboard", redirect }));
+vi.mock("next/navigation", async () => {
+  const actual = await vi.importActual<typeof import("next/navigation")>("next/navigation");
+  return { usePathname: () => "/dashboard", redirect, unstable_rethrow: actual.unstable_rethrow };
+});
 vi.mock("@clerk/nextjs", () => ({ UserButton: () => <button type="button">User menu</button> }));
 vi.mock("../../lib/accounts/ensure-account", () => ({ ensureAccount }));
 vi.mock("../../lib/supabase", async () => vi.importActual("../../lib/supabase/errors"));
@@ -40,6 +43,16 @@ describe("dashboard layout and the account", () => {
     await renderLayout();
     expect(screen.getByRole("alert").textContent).toContain("We couldn't load your account");
     expect(screen.queryByText("page content")).toBeNull();
+  });
+
+  it("re-throws Next's internal signals instead of showing the error state", async () => {
+    // What Next throws when a request API is used during prerendering.
+    const signal = Object.assign(new Error("Dynamic server usage: headers"), {
+      digest: "DYNAMIC_SERVER_USAGE",
+    });
+    ensureAccount.mockRejectedValue(signal);
+    await expect(renderLayout()).rejects.toBe(signal);
+    expect(console.error).not.toHaveBeenCalled();
   });
 
   it("redirects to /sign-in if nobody is signed in", async () => {

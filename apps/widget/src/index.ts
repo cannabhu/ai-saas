@@ -1,5 +1,6 @@
 import { renderButton, HOST_ATTRIBUTE, type RenderedButton } from "./button";
 import { fetchConfig } from "./config";
+import { attachPanel, type PanelController } from "./panel";
 
 /** Where the loader came from: its `data-key` and the app origin (from its own src). */
 export interface LoaderScript {
@@ -36,7 +37,7 @@ function whenBodyReady(doc: Document): Promise<void> {
 export async function init(
   script: HTMLOrSVGScriptElement | null,
   doc: Document = document,
-): Promise<RenderedButton | null> {
+): Promise<(RenderedButton & { panel: PanelController }) | null> {
   try {
     const source = readScript(script);
     if (!source) {
@@ -50,7 +51,14 @@ export async function init(
       return null;
     }
     await whenBodyReady(doc);
-    return renderButton(config, doc);
+    const rendered = renderButton(config, doc);
+    const panel = attachPanel(rendered, {
+      config,
+      appOrigin: source.origin,
+      key: source.key,
+      win: doc.defaultView ?? window,
+    });
+    return { ...rendered, panel };
   } catch {
     warn("The widget failed to load; nothing rendered.");
     return null;

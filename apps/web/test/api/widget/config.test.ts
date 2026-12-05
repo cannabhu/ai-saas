@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_WIDGET_CONFIG } from "@askwell/shared";
+import type { ProtectResult } from "../../../lib/arcjet";
 
 type Result = { data: unknown; error: { message: string } | null };
 
@@ -21,6 +22,10 @@ const service = {
 
 vi.mock("server-only", () => ({}));
 vi.mock("../../../lib/supabase", () => ({ createServiceClient: vi.fn(() => service) }));
+const protectConfig = vi.fn<(req: Request, input: { key: string }) => Promise<ProtectResult>>(
+  async () => ({ allowed: true }),
+);
+vi.mock("../../../lib/arcjet", () => ({ protectConfig }));
 
 const { GET, OPTIONS } = await import("../../../app/api/widget/config/route");
 
@@ -150,6 +155,33 @@ describe("GET /api/widget/config", () => {
     expect((await get(`?key=${KEY}`)).status).toBe(500);
     result.next = row("pro", { ...STORED, position: "center" });
     expect((await get(`?key=${KEY}`)).status).toBe(500);
+  });
+});
+
+describe("rate limit (Arcjet)", () => {
+  it("checks the limit with the request and the public key, before the database", async () => {
+    result.next = row("free");
+    const request = new Request(`https://app.test/api/widget/config?key=${KEY}`);
+    await GET(request);
+    expect(protectConfig).toHaveBeenCalledWith(request, { key: KEY });
+  });
+
+  it("over the limit: 429 rate_limited with CORS headers, no database call, not cached", async () => {
+    protectConfig.mockResolvedValueOnce({ allowed: false, reason: "rate_limit" });
+    const response = await get(`?key=${KEY}`);
+    expect(response.status).toBe(429);
+    expect(await response.json()).toEqual({
+      error: { code: "rate_limited", message: expect.any(String) },
+    });
+    expect(response.headers.get("access-control-allow-origin")).toBe("*");
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(service.from).not.toHaveBeenCalled();
+  });
+
+  it("an invalid key is rejected before Arcjet is called", async () => {
+    const response = await get("?key=nope");
+    expect(response.status).toBe(400);
+    expect(protectConfig).not.toHaveBeenCalled();
   });
 });
 

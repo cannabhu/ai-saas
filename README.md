@@ -14,7 +14,7 @@ See `docs/project.md` for the product and `docs/plan.md` for the build order.
 
 ## Setup
 
-Needs Node 24 (`.nvmrc`) and pnpm (version pinned in `package.json`; `corepack enable` picks it up).
+Needs Node 24.15+ (`.nvmrc`) and pnpm (version pinned in `package.json`; `corepack enable` picks it up).
 
 ```bash
 pnpm install

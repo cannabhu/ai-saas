@@ -5,7 +5,12 @@ import DashboardLayout from "../../app/dashboard/layout";
 import { NAV_ITEMS, isActive, type NavItem } from "../../components/dashboard/nav-items";
 
 const pathname = vi.hoisted(() => ({ value: "/dashboard" }));
-vi.mock("next/navigation", () => ({ usePathname: () => pathname.value }));
+vi.mock("next/navigation", () => ({ usePathname: () => pathname.value, redirect: vi.fn() }));
+vi.mock("server-only", () => ({}));
+vi.mock("@clerk/nextjs", () => ({ UserButton: () => null }));
+vi.mock("../../lib/accounts/ensure-account", () => ({
+  ensureAccount: vi.fn(async () => ({ clerkUserId: "user_1", plan: "free", createdAt: "x" })),
+}));
 
 const LABELS = [
   "Projects",
@@ -22,23 +27,19 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-function renderLayout() {
-  return render(
-    <DashboardLayout>
-      <p>page content</p>
-    </DashboardLayout>,
-  );
+async function renderLayout() {
+  return render(await DashboardLayout({ children: <p>page content</p> }));
 }
 
 describe("dashboard layout", () => {
-  it("shows APP_NAME and the page content", () => {
-    renderLayout();
+  it("shows APP_NAME and the page content", async () => {
+    await renderLayout();
     expect(screen.getAllByText(APP_NAME).length).toBeGreaterThan(0);
     expect(screen.getByText("page content")).toBeTruthy();
   });
 
-  it("lists every nav item in order", () => {
-    renderLayout();
+  it("lists every nav item in order", async () => {
+    await renderLayout();
     const nav = screen.getByRole("navigation", { name: "Dashboard" });
     const items = within(nav)
       .getAllByRole("listitem")
@@ -46,8 +47,8 @@ describe("dashboard layout", () => {
     expect(items).toEqual(LABELS);
   });
 
-  it("makes only Projects a link, to /dashboard, marked current", () => {
-    renderLayout();
+  it("makes only Projects a link, to /dashboard, marked current", async () => {
+    await renderLayout();
     const nav = screen.getByRole("navigation", { name: "Dashboard" });
     const links = within(nav).getAllByRole("link");
     expect(links).toHaveLength(1);
@@ -57,8 +58,8 @@ describe("dashboard layout", () => {
     expect(projects.getAttribute("aria-current")).toBe("page");
   });
 
-  it("marks every other item disabled with a Soon tag", () => {
-    renderLayout();
+  it("marks every other item disabled with a Soon tag", async () => {
+    await renderLayout();
     const nav = screen.getByRole("navigation", { name: "Dashboard" });
     for (const label of LABELS.slice(1)) {
       const item = within(nav).getByText(label).closest("li");
@@ -68,13 +69,13 @@ describe("dashboard layout", () => {
     }
   });
 
-  it("leaves a slot in the header for the user menu", () => {
-    const { container } = renderLayout();
+  it("leaves a slot in the header for the user menu", async () => {
+    const { container } = await renderLayout();
     expect(container.querySelector('header [data-slot="user-menu"]')).not.toBeNull();
   });
 
-  it("opens and closes the mobile drawer with the same nav", () => {
-    renderLayout();
+  it("opens and closes the mobile drawer with the same nav", async () => {
+    await renderLayout();
     fireEvent.click(screen.getByRole("button", { name: "Open menu" }));
     const drawer = screen.getByRole("dialog", { name: "Menu" });
     expect(within(drawer).getAllByRole("listitem")).toHaveLength(LABELS.length);

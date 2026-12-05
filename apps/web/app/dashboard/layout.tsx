@@ -1,20 +1,48 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { redirect } from "next/navigation";
 import { APP_NAME } from "@askwell/shared";
 import { Sidebar } from "../../components/dashboard/sidebar";
 import { TopBar } from "../../components/dashboard/top-bar";
+import { ErrorState } from "../../components/ui/error-state";
+import { SIGN_IN_PATH } from "../../lib/auth/routes";
+import { ensureAccount } from "../../lib/accounts/ensure-account";
+import { NotSignedInError } from "../../lib/supabase";
 
 export const metadata: Metadata = {
   title: `Dashboard · ${APP_NAME}`,
 };
 
-export default function DashboardLayout({ children }: Readonly<{ children: ReactNode }>) {
+/** Creates the owner's account on their first dashboard load. False if that failed. */
+async function accountReady(): Promise<boolean> {
+  try {
+    await ensureAccount();
+    return true;
+  } catch (error) {
+    // The proxy already sends signed-out visitors to sign-in; this is a fallback.
+    if (error instanceof NotSignedInError) redirect(SIGN_IN_PATH);
+    console.error("ensureAccount failed", error);
+    return false;
+  }
+}
+
+export default async function DashboardLayout({ children }: Readonly<{ children: ReactNode }>) {
+  const ready = await accountReady();
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[90rem] gap-4 p-2 md:p-4">
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col gap-4">
         <TopBar />
-        <main className="min-w-0 flex-1 px-1 pb-6 md:px-2">{children}</main>
+        <main className="min-w-0 flex-1 px-1 pb-6 md:px-2">
+          {ready ? (
+            children
+          ) : (
+            <ErrorState
+              title="We couldn't load your account"
+              description="Please reload the page. If it keeps happening, try again in a few minutes."
+            />
+          )}
+        </main>
       </div>
     </div>
   );

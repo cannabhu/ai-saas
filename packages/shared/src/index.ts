@@ -5,3 +5,4 @@ export * from "./enums";
 export * from "./widget-config";
 export * from "./errors";
 export * from "./api";
+export * from "./widget-messages";

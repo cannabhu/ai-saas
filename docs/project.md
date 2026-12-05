@@ -348,12 +348,12 @@ docs/
 | `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`                            | Client + server | Yes     |
 | `NEXT_PUBLIC_APP_URL`                                                            | Client + server | Yes     |
 | `LANDING_WIDGET_KEY`                                                             | Server (read at request time) | No (it is a public key, but per-environment config) |
-| `SUPABASE_PROJECT_REF` (dev project ref)                                         | `pnpm db:types` only (local, humans) | Not a secret |
-| `SUPABASE_ACCESS_TOKEN` (personal Supabase token)                                | `pnpm db:types` only (local, humans) | No (secret) |
+| `SUPABASE_PROJECT_REF`                                                           | Dev tooling (`pnpm db:types`) | No (not secret, but local only) |
+| `SUPABASE_ACCESS_TOKEN`                                                          | Dev tooling (`pnpm db:types`) | No      |
+
+Agents use the Supabase MCP type generator, so neither `SUPABASE_PROJECT_REF` nor `SUPABASE_ACCESS_TOKEN` is needed in agent sandboxes or Vercel.
 
 `.env.example` lists every variable with no values. `.env` is never committed.
-
-The last two are only for humans running `pnpm db:types`: both must be set in the shell that runs it. They are not app variables and don't go in Vercel. Agents use the Supabase MCP type generator instead.
 
 Each Vercel environment gets its Supabase project's values: Production → the prod project, Preview and Development → the dev project.
 

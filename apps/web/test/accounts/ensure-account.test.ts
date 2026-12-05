@@ -25,7 +25,7 @@ const ownerReadError = { value: null as null | { message: string } };
 const createOwnerClient = vi.fn(async () => ({ from: ownerFrom }));
 
 /** Service client fake: records upserts and applies them like `on conflict do nothing`. */
-const upsert = vi.fn(async (row: { clerk_user_id: string; plan: string }, _opts: unknown) => {
+const upsert = vi.fn(async (...[row]: [{ clerk_user_id: string; plan: string }, unknown]) => {
   if (insertError.value) return { error: insertError.value };
   if (!ownerRows.some((r) => r.clerk_user_id === row.clerk_user_id)) {
     ownerRows.push({ ...row, created_at: "2026-12-05T00:00:00Z" });

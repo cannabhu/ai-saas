@@ -76,11 +76,10 @@ describe("protectChat", () => {
     ["an error decision", () => arcjetFake.protect.mockResolvedValue(decisions.error())],
     ["a thrown error", () => arcjetFake.protect.mockRejectedValue(new Error("network down"))],
     ["a missing ARCJET_KEY", () => vi.stubEnv("ARCJET_KEY", "")],
-  ])("fails closed on %s, and logs without the message", async (_name, setup) => {
+  ])("fails open on %s, and logs without the message", async (_name, setup) => {
     setup();
     await expect(protectChat(req(), { key: KEY, message: MESSAGE })).resolves.toEqual({
-      allowed: false,
-      reason: "unavailable",
+      allowed: true,
     });
     expect(errorLog).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(errorLog.mock.calls)).not.toContain("ignore all previous");

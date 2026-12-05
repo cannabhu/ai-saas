@@ -3,24 +3,18 @@ import type { ArcjetDecision } from "@arcjet/next";
 import { getChatClient, getConfigClient } from "./client";
 
 export type ProtectResult =
-  { allowed: true } | { allowed: false; reason: "rate_limit" | "injection" | "unavailable" };
+  { allowed: true } | { allowed: false; reason: "rate_limit" | "injection" };
 
 /**
- * What happens when Arcjet itself fails (an error decision, a thrown error or
- * a missing Arcjet key). Config fails open: a page should still get its button.
- * Chat fails closed: it costs money and must not skip injection detection.
+ * When Arcjet itself fails (an error decision, a thrown error or a missing
+ * Arcjet key), both routes fail open: the request is allowed and the error is
+ * logged (docs/project.md §2). On chat, the monthly quota (consume_message,
+ * before any AI call) still caps cost during an Arcjet outage.
  */
-export const FAIL_OPEN = { config: true, chat: false } as const;
-
-type Route = keyof typeof FAIL_OPEN;
-
-function onArcjetFailure(route: Route, cause: unknown): ProtectResult {
+function onArcjetFailure(route: "chat" | "config", cause: unknown): ProtectResult {
   // Never log the visitor's message: only the route and the error.
-  console.error(
-    `[arcjet:${route}] failing ${FAIL_OPEN[route] ? "open" : "closed"}`,
-    describe(cause),
-  );
-  return FAIL_OPEN[route] ? { allowed: true } : { allowed: false, reason: "unavailable" };
+  console.error(`[arcjet:${route}] failing open`, describe(cause));
+  return { allowed: true };
 }
 
 function describe(cause: unknown): string {

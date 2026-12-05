@@ -1,0 +1,33 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens (docs/project.md §13). The single source for colors, radius,
+ * shadows and blur. Every page uses these through Tailwind utilities
+ * (e.g. bg-background, text-foreground, rounded-panel, shadow-glass, backdrop-blur-glass).
+ * Placeholder values: real styling comes in later phases.
+ */
+@theme {
+  /* Colors: black and white, with translucent glass surfaces */
+  --color-background: #ffffff;
+  --color-foreground: #0a0a0a;
+  --color-muted: #737373;
+  --color-border: rgb(10 10 10 / 0.1);
+  --color-glass: rgb(255 255 255 / 0.6);
+  --color-glass-dark: rgb(10 10 10 / 0.6);
+
+  /* Radius */
+  --radius-control: 0.5rem;
+  --radius-panel: 1rem;
+
+  /* Shadows */
+  --shadow-glass: 0 8px 32px rgb(0 0 0 / 0.08);
+  --shadow-elevated: 0 16px 48px rgb(0 0 0 / 0.16);
+
+  /* Blur */
+  --blur-glass: 16px;
+}
+
+body {
+  background: var(--color-background);
+  color: var(--color-foreground);
+}

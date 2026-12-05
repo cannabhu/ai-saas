@@ -31,7 +31,11 @@ async function one(db: TestDb, sql: string, params: unknown[]): Promise<string> 
 }
 
 /** Seeds one row in every table for an owner, as the server would (service role). */
-export async function seedOwner(db: TestDb, ownerId: string, keySuffix: string): Promise<SeededOwner> {
+export async function seedOwner(
+  db: TestDb,
+  ownerId: string,
+  keySuffix: string,
+): Promise<SeededOwner> {
   await db.asService("insert into public.accounts (clerk_user_id) values ($1)", [ownerId]);
   const projectId = await one(
     db,
@@ -67,8 +71,15 @@ export async function seedOwner(db: TestDb, ownerId: string, keySuffix: string):
 export async function countAll(db: TestDb): Promise<Record<Table, number>> {
   const counts = {} as Record<Table, number>;
   for (const table of TABLES) {
-    const { rows } = await db.pg.query<{ n: number }>(`select count(*)::int as n from public.${table}`);
+    const { rows } = await db.pg.query<{ n: number }>(
+      `select count(*)::int as n from public.${table}`,
+    );
     counts[table] = rows[0]?.n ?? 0;
   }
   return counts;
+}
+
+/** Empties every table (as the superuser), so one database can serve a whole test file. */
+export async function resetData(db: TestDb): Promise<void> {
+  await db.pg.exec(`truncate ${TABLES.map((t) => `public.${t}`).join(", ")} cascade`);
 }

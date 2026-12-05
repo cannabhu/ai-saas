@@ -1,16 +1,20 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createTestDb } from "../supabase-pglite";
 import type { TestDb } from "../supabase-pglite";
-import { OWNER_A, OWNER_B, countAll, seedOwner } from "./seed";
+import { OWNER_A, OWNER_B, countAll, resetData, seedOwner } from "./seed";
 import type { SeededOwner } from "./seed";
 
 let db: TestDb;
 
-beforeEach(async () => {
+beforeAll(async () => {
   db = await createTestDb();
 }, 60_000);
 
-afterEach(async () => {
+beforeEach(async () => {
+  await resetData(db);
+});
+
+afterAll(async () => {
   await db?.close();
 });
 
@@ -19,7 +23,11 @@ describe("cascades", () => {
     const a = await seedOwner(db, OWNER_A, "aaaa");
     await seedOwner(db, OWNER_B, "bbbb");
 
-    const { affectedRows } = await db.asOwner(OWNER_A, "delete from public.projects where id = $1", [a.projectId]);
+    const { affectedRows } = await db.asOwner(
+      OWNER_A,
+      "delete from public.projects where id = $1",
+      [a.projectId],
+    );
     expect(affectedRows).toBe(1);
 
     expect(await countAll(db)).toEqual({
@@ -45,7 +53,10 @@ describe("cascades", () => {
 describe("constraints", () => {
   it("fills widget config defaults that match the shared contract", async () => {
     const a = await seedOwner(db, OWNER_A, "aaaa");
-    const { rows } = await db.pg.query("select * from public.widget_configs where project_id = $1", [a.projectId]);
+    const { rows } = await db.pg.query(
+      "select * from public.widget_configs where project_id = $1",
+      [a.projectId],
+    );
     expect(rows[0]).toEqual({
       project_id: a.projectId,
       button_color: "#000000",
@@ -95,10 +106,26 @@ describe("constraints", () => {
       "insert into public.messages (conversation_id, role, body) values ($1, 'admin', 'x')",
       (s) => [s.conversationId],
     ],
-    ["position", "update public.widget_configs set position = 'center' where project_id = $1", project],
-    ["animation", "update public.widget_configs set animation = 'spin' where project_id = $1", project],
-    ["color", "update public.widget_configs set button_color = 'red' where project_id = $1", project],
-    ["public key prefix", "update public.projects set public_key = 'sk_abcdefgh1234' where id = $1", project],
+    [
+      "position",
+      "update public.widget_configs set position = 'center' where project_id = $1",
+      project,
+    ],
+    [
+      "animation",
+      "update public.widget_configs set animation = 'spin' where project_id = $1",
+      project,
+    ],
+    [
+      "color",
+      "update public.widget_configs set button_color = 'red' where project_id = $1",
+      project,
+    ],
+    [
+      "public key prefix",
+      "update public.projects set public_key = 'sk_abcdefgh1234' where id = $1",
+      project,
+    ],
   ];
 
   it.each(cases)("rejects a bad %s", async (_name, sql, params) => {

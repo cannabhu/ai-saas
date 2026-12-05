@@ -21,7 +21,9 @@ describe("errors", () => {
   it("builds a body that matches apiErrorSchema", () => {
     const { status, body } = apiError("payment_required", "Upgrade to Pro to customize");
     expect(status).toBe(402);
-    expect(body).toEqual({ error: { code: "payment_required", message: "Upgrade to Pro to customize" } });
+    expect(body).toEqual({
+      error: { code: "payment_required", message: "Upgrade to Pro to customize" },
+    });
     expect(apiErrorSchema.safeParse(body).success).toBe(true);
     expect(apiErrorSchema.safeParse({ error: { code: "nope", message: "x" } }).success).toBe(false);
   });

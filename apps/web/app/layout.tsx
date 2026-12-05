@@ -20,8 +20,8 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
     <ClerkProvider
       signInUrl={SIGN_IN_PATH}
       signUpUrl={SIGN_UP_PATH}
-      signInForceRedirectUrl={AFTER_AUTH_PATH}
-      signUpForceRedirectUrl={AFTER_AUTH_PATH}
+      signInFallbackRedirectUrl={AFTER_AUTH_PATH}
+      signUpFallbackRedirectUrl={AFTER_AUTH_PATH}
       afterSignOutUrl={AFTER_SIGN_OUT_PATH}
     >
       <html lang="en">

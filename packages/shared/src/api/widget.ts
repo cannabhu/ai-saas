@@ -12,9 +12,7 @@ export interface GetWidgetConfigResponse {
 }
 
 /** The visitor's random id, kept in the iframe's localStorage. */
-export const visitorIdSchema = z
-  .string()
-  .regex(/^[A-Za-z0-9_-]{8,100}$/, "Invalid visitor id");
+export const visitorIdSchema = z.string().regex(/^[A-Za-z0-9_-]{8,100}$/, "Invalid visitor id");
 
 // POST /api/widget/chat
 export const widgetChatInputSchema = z.strictObject({

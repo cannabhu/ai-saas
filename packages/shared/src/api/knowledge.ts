@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { MAX_KNOWLEDGE_FILE_BYTES, MAX_KNOWLEDGE_TEXT_LENGTH, knowledgeFileTypeOf } from "../constants";
+import {
+  MAX_KNOWLEDGE_FILE_BYTES,
+  MAX_KNOWLEDGE_TEXT_LENGTH,
+  knowledgeFileTypeOf,
+} from "../constants";
 import type { KnowledgeSourceStatus, KnowledgeSourceType } from "../enums";
 import type { IsoDateTime } from "./common";
 import { idSchema } from "./common";

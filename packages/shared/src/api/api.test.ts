@@ -30,7 +30,12 @@ const cases: { name: string; schema: z.ZodType; valid: unknown; invalid: unknown
   {
     name: "POST /api/widget/chat",
     schema: widgetChatInputSchema,
-    valid: { key: KEY, visitorId: VISITOR, conversationId: UUID, message: "Do you ship to Canada?" },
+    valid: {
+      key: KEY,
+      visitorId: VISITOR,
+      conversationId: UUID,
+      message: "Do you ship to Canada?",
+    },
     invalid: [
       { key: KEY, visitorId: VISITOR, message: "x".repeat(MAX_MESSAGE_LENGTH + 1) },
       { key: KEY, visitorId: VISITOR, message: "   " },
@@ -61,7 +66,10 @@ const cases: { name: string; schema: z.ZodType; valid: unknown; invalid: unknown
     name: "POST /api/projects/:id/knowledge",
     schema: createTextKnowledgeInputSchema,
     valid: { title: "Shipping", content: "We ship worldwide in 5 days." },
-    invalid: [{ title: "Shipping", content: "" }, { title: "", content: "text" }],
+    invalid: [
+      { title: "Shipping", content: "" },
+      { title: "", content: "text" },
+    ],
   },
   {
     name: "POST /api/projects/:id/knowledge/upload-url",

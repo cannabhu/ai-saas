@@ -59,7 +59,11 @@ describe("schema", () => {
   });
 
   it("makes the helpers SECURITY DEFINER with an empty search_path", async () => {
-    const { rows } = await db.pg.query<{ proname: string; prosecdef: boolean; proconfig: string[] | null }>(
+    const { rows } = await db.pg.query<{
+      proname: string;
+      prosecdef: boolean;
+      proconfig: string[] | null;
+    }>(
       `select proname, prosecdef, proconfig from pg_proc
        where proname in ('owned_project_ids', 'owned_conversation_ids')`,
     );
@@ -73,8 +77,12 @@ describe("schema", () => {
   it("lets only authenticated execute the helpers", async () => {
     for (const fn of ["public.owned_project_ids()", "public.owned_conversation_ids()"]) {
       const check = async (role: string) =>
-        (await db.pg.query<{ ok: boolean }>("select has_function_privilege($1, $2, 'EXECUTE') as ok", [role, fn]))
-          .rows[0]?.ok;
+        (
+          await db.pg.query<{ ok: boolean }>(
+            "select has_function_privilege($1, $2, 'EXECUTE') as ok",
+            [role, fn],
+          )
+        ).rows[0]?.ok;
       expect(await check("authenticated"), fn).toBe(true);
       expect(await check("anon"), fn).toBe(false);
       expect(await check("public"), fn).toBe(false);
@@ -90,7 +98,10 @@ describe("owner reads", () => {
   });
 
   it("helpers return only the caller's ids", async () => {
-    const projects = await db.asOwner<{ id: string }>(OWNER_A, "select public.owned_project_ids() as id");
+    const projects = await db.asOwner<{ id: string }>(
+      OWNER_A,
+      "select public.owned_project_ids() as id",
+    );
     expect(projects.rows.map((r) => r.id)).toEqual([a.projectId]);
     const conversations = await db.asOwner<{ id: string }>(
       OWNER_A,
@@ -109,13 +120,16 @@ describe("owner reads", () => {
 
 describe("owner writes", () => {
   it("A can rename their own project", async () => {
-    const { affectedRows } = await db.asOwner(OWNER_A, "update public.projects set name = 'Renamed' where id = $1", [
-      a.projectId,
-    ]);
+    const { affectedRows } = await db.asOwner(
+      OWNER_A,
+      "update public.projects set name = 'Renamed' where id = $1",
+      [a.projectId],
+    );
     expect(affectedRows).toBe(1);
-    const { rows } = await db.pg.query<{ name: string }>("select name from public.projects where id = $1", [
-      a.projectId,
-    ]);
+    const { rows } = await db.pg.query<{ name: string }>(
+      "select name from public.projects where id = $1",
+      [a.projectId],
+    );
     expect(rows[0]?.name).toBe("Renamed");
   });
 
@@ -126,28 +140,41 @@ describe("owner writes", () => {
     ["period_start", "now()"],
   ])("A cannot change %s of their own project", async (column, value) => {
     await expect(
-      db.asOwner(OWNER_A, `update public.projects set ${column} = ${value} where id = $1`, [a.projectId]),
+      db.asOwner(OWNER_A, `update public.projects set ${column} = ${value} where id = $1`, [
+        a.projectId,
+      ]),
     ).rejects.toThrow(/permission denied/);
   });
 
   it("A cannot rename or delete B's project", async () => {
-    const renamed = await db.asOwner(OWNER_A, "update public.projects set name = 'Mine' where id = $1", [
-      b.projectId,
-    ]);
+    const renamed = await db.asOwner(
+      OWNER_A,
+      "update public.projects set name = 'Mine' where id = $1",
+      [b.projectId],
+    );
     expect(renamed.affectedRows).toBe(0);
-    const deleted = await db.asOwner(OWNER_A, "delete from public.projects where id = $1", [b.projectId]);
-    expect(deleted.affectedRows).toBe(0);
-    const { rows } = await db.pg.query<{ name: string }>("select name from public.projects where id = $1", [
+    const deleted = await db.asOwner(OWNER_A, "delete from public.projects where id = $1", [
       b.projectId,
     ]);
+    expect(deleted.affectedRows).toBe(0);
+    const { rows } = await db.pg.query<{ name: string }>(
+      "select name from public.projects where id = $1",
+      [b.projectId],
+    );
     expect(rows[0]?.name).toBe(`Project of ${OWNER_B}`);
   });
 
   it.each([
     ["accounts", "insert into public.accounts (clerk_user_id) values ('user_a2')"],
-    ["projects", `insert into public.projects (owner_id, name, public_key) values ('${OWNER_A}', 'X', 'pk_newproject1234')`],
+    [
+      "projects",
+      `insert into public.projects (owner_id, name, public_key) values ('${OWNER_A}', 'X', 'pk_newproject1234')`,
+    ],
     ["widget_configs", "insert into public.widget_configs (project_id) values (gen_random_uuid())"],
-    ["conversations", "insert into public.conversations (project_id, visitor_id) values (gen_random_uuid(), 'v')"],
+    [
+      "conversations",
+      "insert into public.conversations (project_id, visitor_id) values (gen_random_uuid(), 'v')",
+    ],
   ])("A cannot insert into %s", async (_table, sql) => {
     await expect(db.asOwner(OWNER_A, sql)).rejects.toThrow(/permission denied/);
   });
@@ -169,14 +196,20 @@ describe("anon", () => {
   });
 
   it("cannot execute the helpers", async () => {
-    await expect(db.asAnon("select public.owned_project_ids()")).rejects.toThrow(/permission denied/);
-    await expect(db.asAnon("select public.owned_conversation_ids()")).rejects.toThrow(/permission denied/);
+    await expect(db.asAnon("select public.owned_project_ids()")).rejects.toThrow(
+      /permission denied/,
+    );
+    await expect(db.asAnon("select public.owned_conversation_ids()")).rejects.toThrow(
+      /permission denied/,
+    );
   });
 });
 
 describe("service role", () => {
   it("sees every row", async () => {
-    const { rows } = await db.asService<{ n: number }>("select count(*)::int as n from public.projects");
+    const { rows } = await db.asService<{ n: number }>(
+      "select count(*)::int as n from public.projects",
+    );
     expect(rows[0]?.n).toBe(2);
   });
 

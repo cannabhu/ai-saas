@@ -3,15 +3,15 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { APP_NAME, MAX_MESSAGE_LENGTH, type WidgetConfig } from "@askwell/shared";
 import { cn } from "../ui/cn";
-import { getReply as defaultGetReply } from "./get-reply";
+import { ChatError, getReply as defaultGetReply } from "./chat-client";
+import { loadConversationId, saveConversationId } from "./conversation-store";
+import { friendlyError } from "./friendly-errors";
 import { createParentBridge, type ParentBridge } from "./parent-bridge";
 import { uuid } from "./uuid";
 import { getVisitorId } from "./visitor-id";
 
 /** Show the characters-left counter once the message is this close to the limit. */
 export const COUNTER_THRESHOLD = 100;
-
-export const ERROR_REPLY = "Sorry, something went wrong. Please try again.";
 
 type ChatMessage = { id: string; role: "visitor" | "bot"; body: string; error?: boolean };
 
@@ -20,7 +20,7 @@ export type ChatPanelProps = {
   /** The host page's origin, already validated. Null: no postMessage at all. */
   parentOrigin: string | null;
   config: WidgetConfig;
-  /** Injectable for tests; defaults to the Phase 2 mock. */
+  /** Injectable for tests; defaults to POST /api/widget/chat. */
   getReply?: typeof defaultGetReply;
 };
 
@@ -43,8 +43,10 @@ export function ChatPanel({
   const bridge = useRef<ParentBridge | null>(null);
 
   useEffect(() => {
-    visitorId.current = getVisitorId();
-  }, []);
+    const id = getVisitorId();
+    visitorId.current = id;
+    conversationId.current = loadConversationId(publicKey, id);
+  }, [publicKey]);
 
   useEffect(() => {
     if (!parentOrigin) return;
@@ -77,21 +79,29 @@ export function ChatPanel({
     event?.preventDefault();
     if (!canSend) return;
     const body = trimmed;
+    const sentId = uuid();
     setDraft("");
-    setMessages((m) => [...m, { id: uuid(), role: "visitor", body }]);
+    setMessages((m) => [...m, { id: sentId, role: "visitor", body }]);
     setTyping(true);
+    const visitor = visitorId.current ?? getVisitorId();
     let reply: ChatMessage;
     try {
       const res = await getReply({
         key: publicKey,
-        visitorId: visitorId.current ?? getVisitorId(),
+        visitorId: visitor,
         conversationId: conversationId.current,
         message: body,
       });
       conversationId.current = res.conversationId;
+      saveConversationId(publicKey, visitor, res.conversationId);
       reply = { id: uuid(), role: "bot", body: res.reply };
-    } catch {
-      reply = { id: uuid(), role: "bot", body: ERROR_REPLY, error: true };
+    } catch (error) {
+      // The message wasn't answered: take it back out of the list and put the
+      // text back in the input (unless the visitor already typed something new).
+      setMessages((m) => m.filter((x) => x.id !== sentId));
+      setDraft((current) => (current === "" ? body : current));
+      const failure = error instanceof ChatError ? error.failure : null;
+      reply = { id: uuid(), role: "bot", body: friendlyError(failure), error: true };
     }
     setTyping(false);
     setMessages((m) => [...m, reply]);

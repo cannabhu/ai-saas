@@ -24,8 +24,7 @@ const createParentBridge = vi.fn((origin: string) => ({
 }));
 vi.mock("../../components/embed/parent-bridge", () => ({ createParentBridge }));
 
-const { ChatPanel, COUNTER_THRESHOLD, ERROR_REPLY, MOCK_REPLY, MOCK_TYPING_MS } =
-  await import("../../components/embed");
+const { ChatPanel, COUNTER_THRESHOLD, FRIENDLY_ERRORS } = await import("../../components/embed");
 
 const KEY = "pk_test12345678";
 const HOST = "https://shop.example";
@@ -61,8 +60,10 @@ function type(text: string) {
 }
 
 describe("ChatPanel: sending", () => {
-  it("send → visitor message → typing → mock reply", async () => {
-    vi.useFakeTimers();
+  it("send → visitor message → typing (Send disabled) → reply from POST /api/widget/chat", async () => {
+    let answer: (r: Response) => void = () => {};
+    const fetchMock = vi.fn(() => new Promise<Response>((resolve) => (answer = resolve)));
+    vi.stubGlobal("fetch", fetchMock);
     renderPanel();
     type("  Do you ship to Canada?  ");
     fireEvent.click(sendButton());
@@ -70,13 +71,28 @@ describe("ChatPanel: sending", () => {
     expect(messages().getByText("Do you ship to Canada?")).toBeTruthy();
     expect(screen.getByRole("status").textContent).toContain("Typing");
     expect(input().value).toBe("");
+    type("next one");
     expect(sendButton().disabled).toBe(true);
 
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(MOCK_TYPING_MS);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("/api/widget/chat");
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(String(init.body))).toMatchObject({
+      key: KEY,
+      message: "Do you ship to Canada?",
     });
+
+    await act(async () =>
+      answer(
+        Response.json({
+          conversationId: "0b1f7f3e-1a2b-4c3d-8e9f-0a1b2c3d4e5f",
+          reply: "Yes, we do.",
+        }),
+      ),
+    );
     expect(screen.queryByRole("status")).toBeNull();
-    expect(messages().getByText(MOCK_REPLY)).toBeTruthy();
+    expect(messages().getByText("Yes, we do.")).toBeTruthy();
+    vi.unstubAllGlobals();
   });
 
   it("sends the key, visitor ID and conversation ID to getReply, and keeps the conversation", async () => {
@@ -114,7 +130,7 @@ describe("ChatPanel: sending", () => {
     renderPanel({ getReply: vi.fn().mockRejectedValue(new Error("down")) });
     type("hi");
     await act(async () => fireEvent.click(sendButton()));
-    expect(messages().getByText(ERROR_REPLY)).toBeTruthy();
+    expect(messages().getByText(FRIENDLY_ERRORS.failed)).toBeTruthy();
   });
 
   it("renders messages as text, never HTML", async () => {
@@ -126,6 +142,126 @@ describe("ChatPanel: sending", () => {
     expect(list.querySelector("img")).toBeNull();
     expect(list.querySelector("b")).toBeNull();
     expect(messages().getAllByText(html)).toHaveLength(2);
+  });
+});
+
+describe("ChatPanel: errors and the conversation", () => {
+  const CONV = "0b1f7f3e-1a2b-4c3d-8e9f-0a1b2c3d4e5f";
+
+  function stubFetch(...responses: Array<Response | Error>) {
+    const fetchMock = vi.fn(async () => {
+      const next = responses.shift();
+      if (!next) throw new Error("no more responses");
+      if (next instanceof Error) throw next;
+      return next;
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+  const apiErr = (code: string, status: number) =>
+    Response.json({ error: { code, message: "x" } }, { status });
+  const bodyOf = (m: ReturnType<typeof stubFetch>, i: number) =>
+    JSON.parse(String((m.mock.calls[i] as unknown as [string, RequestInit])[1].body)) as Record<
+      string,
+      unknown
+    >;
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    ["rate_limited", 429, FRIENDLY_ERRORS.rate_limited],
+    ["quota_exceeded", 429, FRIENDLY_ERRORS.quota_exceeded],
+    ["message_blocked", 422, FRIENDLY_ERRORS.message_blocked],
+    ["internal", 500, FRIENDLY_ERRORS.failed],
+  ])("%s shows its friendly notice and keeps the typed text", async (code, status, notice) => {
+    stubFetch(apiErr(code, status));
+    renderPanel();
+    type("my question");
+    await act(async () => fireEvent.click(sendButton()));
+    expect(messages().getByText(notice)).toBeTruthy();
+    expect(messages().queryByText("my question")).toBeNull();
+    expect(input().value).toBe("my question");
+    expect(sendButton().disabled).toBe(false);
+  });
+
+  it("a network error shows the generic notice and keeps the typed text", async () => {
+    stubFetch(new TypeError("Failed to fetch"));
+    renderPanel();
+    type("hello?");
+    await act(async () => fireEvent.click(sendButton()));
+    expect(messages().getByText(FRIENDLY_ERRORS.failed)).toBeTruthy();
+    expect(input().value).toBe("hello?");
+  });
+
+  it("keeps the conversationId across messages and reloads", async () => {
+    const fetchMock = stubFetch(
+      Response.json({ conversationId: CONV, reply: "one" }),
+      Response.json({ conversationId: CONV, reply: "two" }),
+      Response.json({ conversationId: CONV, reply: "three" }),
+    );
+    renderPanel();
+    type("a");
+    await act(async () => fireEvent.click(sendButton()));
+    type("b");
+    await act(async () => fireEvent.click(sendButton()));
+    expect(bodyOf(fetchMock, 0).conversationId).toBeUndefined();
+    expect(bodyOf(fetchMock, 1).conversationId).toBe(CONV);
+
+    cleanup(); // "reload"
+    renderPanel();
+    type("c");
+    await act(async () => fireEvent.click(sendButton()));
+    expect(bodyOf(fetchMock, 2)).toMatchObject({
+      conversationId: CONV,
+      visitorId: bodyOf(fetchMock, 0).visitorId,
+    });
+  });
+
+  it("a stale conversation (404) is dropped and the message retried once without it", async () => {
+    const NEW = "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f";
+    const fetchMock = stubFetch(
+      Response.json({ conversationId: CONV, reply: "first" }),
+      apiErr("not_found", 404),
+      Response.json({ conversationId: NEW, reply: "fresh start" }),
+      Response.json({ conversationId: NEW, reply: "again" }),
+    );
+    renderPanel();
+    type("a");
+    await act(async () => fireEvent.click(sendButton()));
+    type("b");
+    await act(async () => fireEvent.click(sendButton()));
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(bodyOf(fetchMock, 1).conversationId).toBe(CONV);
+    expect(bodyOf(fetchMock, 2).conversationId).toBeUndefined();
+    expect(messages().getByText("fresh start")).toBeTruthy();
+
+    type("c");
+    await act(async () => fireEvent.click(sendButton()));
+    expect(bodyOf(fetchMock, 3).conversationId).toBe(NEW);
+  });
+
+  it("only one retry: a second 404 shows the generic notice", async () => {
+    const fetchMock = stubFetch(
+      Response.json({ conversationId: CONV, reply: "first" }),
+      apiErr("not_found", 404),
+      apiErr("not_found", 404),
+    );
+    renderPanel();
+    type("a");
+    await act(async () => fireEvent.click(sendButton()));
+    type("b");
+    await act(async () => fireEvent.click(sendButton()));
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(messages().getByText(FRIENDLY_ERRORS.failed)).toBeTruthy();
+  });
+
+  it("renders a reply containing HTML as text", async () => {
+    stubFetch(Response.json({ conversationId: CONV, reply: "<img src=x onerror=alert(1)>" }));
+    renderPanel();
+    type("hi");
+    await act(async () => fireEvent.click(sendButton()));
+    expect(screen.getByRole("list", { name: "Messages" }).querySelector("img")).toBeNull();
+    expect(messages().getByText("<img src=x onerror=alert(1)>")).toBeTruthy();
   });
 });
 

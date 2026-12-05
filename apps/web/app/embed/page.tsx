@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
-import { APP_NAME, DEFAULT_WIDGET_CONFIG, publicKeySchema } from "@askwell/shared";
+import { APP_NAME, publicKeySchema, type WidgetConfig } from "@askwell/shared";
 import { ChatPanel } from "../../components/embed/chat-panel";
 import { parseParentOrigin } from "../../components/embed/parent-origin";
+import { getWidgetConfigByKey } from "../../lib/widget/get-widget-config";
 
 export const metadata: Metadata = {
   title: `Chat · ${APP_NAME}`,
@@ -10,27 +11,39 @@ export const metadata: Metadata = {
 
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
+/** The plan-applied config, or null for an unknown key or a failed read (logged). */
+async function loadConfig(key: string): Promise<WidgetConfig | null> {
+  try {
+    return await getWidgetConfigByKey(key);
+  } catch (error) {
+    console.error("[/embed] could not load the widget config", error);
+    return null;
+  }
+}
+
+function Unavailable() {
+  return (
+    <main className="flex h-dvh items-center justify-center p-6 text-center text-sm text-muted">
+      This chat isn&apos;t available.
+    </main>
+  );
+}
+
 /** The chat panel, loaded by the widget loader in an iframe: `/embed?key=pk_…&origin=https://host`. */
 export default async function EmbedPage({ searchParams }: PageProps<"/embed">) {
   const params = await searchParams;
   const key = publicKeySchema.safeParse(first(params.key));
-  const parentOrigin = parseParentOrigin(first(params.origin));
+  if (!key.success) return <Unavailable />;
 
-  if (!key.success) {
-    return (
-      <main className="flex h-dvh items-center justify-center p-6 text-center text-sm text-muted">
-        This chat isn&apos;t available.
-      </main>
-    );
-  }
+  const config = await loadConfig(key.data);
+  if (!config) return <Unavailable />;
 
-  // PHASE 2: the default look with the badge. P2P-T08 passes the project's real config.
   return (
     <main>
       <ChatPanel
         publicKey={key.data}
-        parentOrigin={parentOrigin}
-        config={{ ...DEFAULT_WIDGET_CONFIG, showBadge: true }}
+        parentOrigin={parseParentOrigin(first(params.origin))}
+        config={config}
       />
     </main>
   );

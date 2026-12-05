@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { APP_NAME } from "@askwell/shared";
 import { Sidebar } from "../../components/dashboard/sidebar";
 import { TopBar } from "../../components/dashboard/top-bar";
@@ -19,6 +19,8 @@ async function accountReady(): Promise<boolean> {
     await ensureAccount();
     return true;
   } catch (error) {
+    // Next's own signals (dynamic rendering, redirect, notFound…) must propagate.
+    unstable_rethrow(error);
     // The proxy already sends signed-out visitors to sign-in; this is a fallback.
     if (error instanceof NotSignedInError) redirect(SIGN_IN_PATH);
     console.error("ensureAccount failed", error);

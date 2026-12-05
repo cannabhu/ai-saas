@@ -38,6 +38,7 @@ export function ChatPanel({
   const hidden = useRef(false);
   const unread = useRef(0);
   const listRef = useRef<HTMLOListElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   // Browser-only (window), so created in an effect, never during server rendering.
   const bridge = useRef<ParentBridge | null>(null);
 
@@ -53,6 +54,7 @@ export function ChatPanel({
       if (message.type === "opened") {
         hidden.current = false;
         unread.current = 0;
+        inputRef.current?.focus();
       }
     });
     b.post({ type: "ready" });
@@ -110,6 +112,18 @@ export function ChatPanel({
     hidden.current = true;
     bridge.current?.post({ type: "close" });
   }
+
+  // Escape inside the iframe never reaches the host page, so the panel asks the loader to close.
+  useEffect(() => {
+    if (!parentOrigin) return;
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      hidden.current = true;
+      bridge.current?.post({ type: "close" });
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [parentOrigin]);
 
   return (
     <section
@@ -188,6 +202,7 @@ export function ChatPanel({
             Your message
           </label>
           <textarea
+            ref={inputRef}
             id="askwell-message"
             rows={1}
             value={draft}

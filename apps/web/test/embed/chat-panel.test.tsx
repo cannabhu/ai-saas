@@ -199,6 +199,15 @@ describe("ChatPanel: parent messages", () => {
     expect(posts.at(-1)).toEqual({ type: "unread", count: 2 }); // nothing new while visible
   });
 
+  it("Escape posts close; opened focuses the input", () => {
+    renderPanel();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(posts.at(-1)).toEqual({ type: "close" });
+
+    act(() => deliver?.({ source: "askwell", type: "opened" }));
+    expect(document.activeElement).toBe(input());
+  });
+
   it("without a valid parent origin: no bridge, no close button, chat still works", async () => {
     renderPanel({
       parentOrigin: null,

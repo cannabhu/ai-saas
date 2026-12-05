@@ -3,6 +3,7 @@ import { auth } from "@clerk/nextjs/server";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@askwell/db/types";
 import { NotSignedInError, requireValue } from "./errors";
+import { uncachedFetch } from "./fetch";
 
 /**
  * Supabase client for the signed-in owner. Every request carries the owner's
@@ -22,6 +23,8 @@ export async function createOwnerClient() {
   if (!session.userId) throw new NotSignedInError();
 
   return createClient<Database>(url, publishableKey, {
+    // Never share a read within a render (see fetch.ts).
+    global: { fetch: uncachedFetch },
     // Called before every request, so a refreshed Clerk token is always used.
     async accessToken() {
       const token = await session.getToken();

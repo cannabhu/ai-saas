@@ -5,7 +5,7 @@ import { widgetSnippet } from "./snippet";
 type InstallInstructionsProps = {
   appUrl: string;
   publicKey: string;
-  /** Show the note that previews need the Vercel bypass cookie. */
+  /** Show the note that protected previews need the Vercel bypass header. */
   isPreview: boolean;
 };
 
@@ -55,9 +55,10 @@ export function InstallInstructions({ appUrl, publicKey, isPreview }: InstallIns
         </pre>
         {isPreview ? (
           <p className="text-xs text-muted">
-            This is a preview deployment. Previews are password-protected, so this script only loads
-            in a browser that has the Vercel bypass cookie. Use the production app for a real
-            website.
+            This is a preview deployment. Previews are password-protected, so this script only works
+            in a browser that adds the <code>x-vercel-protection-bypass</code> header to its
+            requests (for example a test browser or a header extension). Production isn&apos;t
+            affected.
           </p>
         ) : null}
       </Panel>

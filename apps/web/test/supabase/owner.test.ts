@@ -10,10 +10,12 @@ vi.mock("@clerk/nextjs/server", () => ({ auth }));
 
 const { createOwnerClient } = await import("../../lib/supabase/owner");
 const { MissingEnvError, NotSignedInError } = await import("../../lib/supabase/errors");
+const { uncachedFetch } = await import("../../lib/supabase/fetch");
 
 interface OwnerOptions {
   accessToken: () => Promise<string>;
   auth?: unknown;
+  global?: { fetch?: unknown };
 }
 
 beforeEach(() => {
@@ -24,6 +26,13 @@ beforeEach(() => {
 });
 
 describe("createOwnerClient", () => {
+  it("opts every request out of Next's fetch memoization", async () => {
+    auth.mockResolvedValue({ userId: "user_123", getToken: vi.fn() });
+    await createOwnerClient();
+    const [, , options] = createClient.mock.calls[0] as [string, string, OwnerOptions];
+    expect(options.global?.fetch).toBe(uncachedFetch);
+  });
+
   it("uses the publishable key and passes the Clerk session token", async () => {
     const getToken = vi.fn().mockResolvedValue("clerk.jwt.token");
     auth.mockResolvedValue({ userId: "user_123", getToken });

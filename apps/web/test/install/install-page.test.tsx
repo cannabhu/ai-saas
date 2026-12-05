@@ -76,13 +76,19 @@ describe("Install page", () => {
     expect(screen.getByRole("alert").textContent).toContain("Couldn't copy");
   });
 
-  it("notes the bypass cookie on previews only", async () => {
+  it("notes the bypass header on previews only, with no secret", async () => {
+    vi.stubEnv("VERCEL_AUTOMATION_BYPASS_SECRET", "bypass-secret-value");
     await renderPage();
-    expect(screen.queryByText(/bypass cookie/)).toBeNull();
+    expect(screen.queryByText(/password-protected/)).toBeNull();
     cleanup();
     env.preview = true;
-    await renderPage();
-    expect(screen.getByText(/bypass cookie/)).toBeTruthy();
+    const { container } = await renderPage();
+    const note = screen.getByText(/password-protected/);
+    expect(note.textContent).toContain("adds the x-vercel-protection-bypass header");
+    expect(note.textContent).toContain("Production isn't affected");
+    expect(note.textContent).not.toMatch(/cookie/i);
+    expect(container.textContent).not.toContain("bypass-secret-value");
+    vi.unstubAllEnvs();
   });
 
   it("is a 404 for a project the owner can't see, or a malformed id", async () => {

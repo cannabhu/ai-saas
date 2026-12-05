@@ -48,7 +48,7 @@ export interface TestDb {
 export const MIGRATIONS_DIR = fileURLToPath(new URL("../../supabase/migrations/", import.meta.url));
 
 // What a fresh Supabase project has before our migrations: the API roles,
-// the `auth` and `extensions` schemas, `auth.jwt()`, and default privileges
+// the `auth`, `extensions` and `storage` schemas, `auth.jwt()`, and default privileges
 // that grant API roles everything on new objects in `public`.
 const SUPABASE_STUB = `
   create role anon nologin noinherit;
@@ -70,6 +70,30 @@ const SUPABASE_STUB = `
     )::jsonb
   $$;
   grant execute on function auth.jwt() to anon, authenticated, service_role;
+
+  -- Storage: the columns our migrations use, and objects with RLS on and no
+  -- policies (a fresh project: only service_role, which bypasses RLS, gets in).
+  create schema storage;
+  grant usage on schema storage to anon, authenticated, service_role;
+  create table storage.buckets (
+    id text primary key,
+    name text not null,
+    owner uuid,
+    public boolean default false,
+    file_size_limit bigint,
+    allowed_mime_types text[],
+    created_at timestamptz default now(),
+    updated_at timestamptz default now()
+  );
+  create table storage.objects (
+    id uuid primary key default gen_random_uuid(),
+    bucket_id text references storage.buckets (id),
+    name text,
+    owner_id text,
+    created_at timestamptz default now()
+  );
+  alter table storage.objects enable row level security;
+  grant all on storage.buckets, storage.objects to anon, authenticated, service_role;
 
   grant usage on schema public to anon, authenticated, service_role;
   alter default privileges in schema public grant all on tables to anon, authenticated, service_role;

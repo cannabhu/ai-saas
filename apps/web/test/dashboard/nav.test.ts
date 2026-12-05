@@ -55,7 +55,7 @@ describe("navHref", () => {
   });
 
   it("has no link for sections not built yet", () => {
-    for (const label of ["Knowledge", "Conversations", "Customize", "Usage", "Billing"]) {
+    for (const label of ["Conversations", "Customize", "Usage", "Billing"]) {
       expect(navHref(item(label), projectHref(A)), label).toBeUndefined();
     }
   });

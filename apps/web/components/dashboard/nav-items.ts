@@ -20,7 +20,7 @@ export type NavIconName =
 
 export const NAV_ITEMS: readonly NavItem[] = [
   { label: "Projects", scope: "account", href: "/dashboard", icon: "projects", built: true },
-  { label: "Knowledge", scope: "project", section: "knowledge", icon: "knowledge", built: false },
+  { label: "Knowledge", scope: "project", section: "knowledge", icon: "knowledge", built: true },
   {
     label: "Conversations",
     scope: "project",

@@ -51,9 +51,9 @@ describe("project page", () => {
     render(await ProjectPage({ params: Promise.resolve({ id: A }) }));
     const sections = screen.getByRole("list", { name: "Project sections" });
     expect(sections.textContent).toContain("Knowledge");
-    expect(screen.getByRole("link", { name: "Open" }).getAttribute("href")).toBe(
-      `/dashboard/projects/${A}/install`,
-    );
-    expect(sections.textContent?.match(/Soon/g)).toHaveLength(3);
+    expect(
+      screen.getAllByRole("link", { name: "Open" }).map((link) => link.getAttribute("href")),
+    ).toEqual([`/dashboard/projects/${A}/knowledge`, `/dashboard/projects/${A}/install`]);
+    expect(sections.textContent?.match(/Soon/g)).toHaveLength(2);
   });
 });

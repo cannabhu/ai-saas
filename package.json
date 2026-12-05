@@ -13,7 +13,8 @@
     "test": "pnpm -r test",
     "build": "pnpm -r build",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "db:types": "pnpm --filter @askwell/db exec supabase gen types typescript --project-id \"${SUPABASE_PROJECT_REF:?Set SUPABASE_PROJECT_REF to the dev project ref}\" --schema public > packages/db/types.ts.tmp && mv packages/db/types.ts.tmp packages/db/types.ts"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",

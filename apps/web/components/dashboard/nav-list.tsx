@@ -4,18 +4,22 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "../ui/cn";
 import { NavIcon } from "./nav-icon";
-import { NAV_ITEMS, isActive } from "./nav-items";
+import { NAV_ITEMS, isActive, navHref } from "./nav-items";
 
 const itemBase = "flex h-10 items-center gap-3 rounded-control px-3 text-sm";
 
-/** The dashboard navigation. Built sections are links; the rest are disabled with a "Soon" tag. */
+/**
+ * The dashboard navigation. Built sections are links; the rest are disabled with a "Soon" tag.
+ * Per-project links point at the project in the URL, or /dashboard when none is selected.
+ */
 export function NavList({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
 
   return (
     <ul className="flex flex-col gap-1">
       {NAV_ITEMS.map((item) => {
-        if (!item.href) {
+        const href = navHref(item, pathname);
+        if (!href) {
           return (
             <li key={item.label}>
               <span aria-disabled="true" className={cn(itemBase, "cursor-not-allowed text-muted")}>
@@ -33,7 +37,7 @@ export function NavList({ onNavigate }: { onNavigate?: () => void }) {
         return (
           <li key={item.label}>
             <Link
-              href={item.href}
+              href={href}
               aria-current={active ? "page" : undefined}
               onClick={onNavigate}
               className={cn(

@@ -22,8 +22,15 @@ const LABELS = [
   "Billing",
 ];
 
+const PROJECT_ID = "3f1c2b6e-8a4d-4c1e-9b7a-2d5e6f708192";
+
 beforeEach(() => {
   pathname.value = "/dashboard";
+  // The switcher loads the project list from the API.
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => Response.json({ projects: [] })),
+  );
 });
 afterEach(cleanup);
 
@@ -47,26 +54,45 @@ describe("dashboard layout", () => {
     expect(items).toEqual(LABELS);
   });
 
-  it("makes only Projects a link, to /dashboard, marked current", async () => {
+  it("links Projects and Install; with no project selected Install goes to /dashboard", async () => {
     await renderLayout();
     const nav = screen.getByRole("navigation", { name: "Dashboard" });
     const links = within(nav).getAllByRole("link");
-    expect(links).toHaveLength(1);
-    const [projects] = links as [HTMLElement];
-    expect(projects.textContent).toBe("Projects");
-    expect(projects.getAttribute("href")).toBe("/dashboard");
-    expect(projects.getAttribute("aria-current")).toBe("page");
+    expect(links.map((l) => [l.textContent, l.getAttribute("href")])).toEqual([
+      ["Projects", "/dashboard"],
+      ["Install", "/dashboard"],
+    ]);
+    expect(links[0]?.getAttribute("aria-current")).toBe("page");
+    expect(links[1]?.getAttribute("aria-current")).toBeNull();
   });
 
-  it("marks every other item disabled with a Soon tag", async () => {
+  it("points per-project links at the current project", async () => {
+    pathname.value = `/dashboard/projects/${PROJECT_ID}/install`;
     await renderLayout();
     const nav = screen.getByRole("navigation", { name: "Dashboard" });
-    for (const label of LABELS.slice(1)) {
+    const install = within(nav).getByRole("link", { name: "Install" });
+    expect(install.getAttribute("href")).toBe(`/dashboard/projects/${PROJECT_ID}/install`);
+    expect(install.getAttribute("aria-current")).toBe("page");
+    expect(
+      within(nav).getByRole("link", { name: "Projects" }).getAttribute("aria-current"),
+    ).toBeNull();
+  });
+
+  it("marks sections that aren't built yet disabled with a Soon tag", async () => {
+    await renderLayout();
+    const nav = screen.getByRole("navigation", { name: "Dashboard" });
+    for (const label of ["Knowledge", "Conversations", "Customize", "Usage", "Billing"]) {
       const item = within(nav).getByText(label).closest("li");
-      expect(item?.querySelector("a")).toBeNull();
-      expect(item?.querySelector('[aria-disabled="true"]')).not.toBeNull();
-      expect(item?.textContent).toContain("Soon");
+      expect(item?.querySelector("a"), label).toBeNull();
+      expect(item?.querySelector('[aria-disabled="true"]'), label).not.toBeNull();
+      expect(item?.textContent, label).toContain("Soon");
     }
+  });
+
+  it("shows the project switcher in the header", async () => {
+    const { container } = await renderLayout();
+    const header = container.querySelector("header");
+    expect(header?.textContent).toContain("Select a project");
   });
 
   it("leaves a slot in the header for the user menu", async () => {
@@ -80,6 +106,7 @@ describe("dashboard layout", () => {
     const drawer = screen.getByRole("dialog", { name: "Menu" });
     expect(within(drawer).getAllByRole("listitem")).toHaveLength(LABELS.length);
     expect(within(drawer).getAllByRole("link", { name: "Projects" })).toHaveLength(1);
+    expect(within(drawer).getAllByRole("link", { name: "Install" })).toHaveLength(1);
 
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -88,7 +115,7 @@ describe("dashboard layout", () => {
 
 describe("isActive", () => {
   const [projects, knowledge] = NAV_ITEMS as [NavItem, NavItem];
-  it("matches the dashboard home and project pages only", () => {
+  it("matches the dashboard home and a project's own page only", () => {
     expect(isActive(projects, "/dashboard")).toBe(true);
     expect(isActive(projects, "/dashboard/projects/abc")).toBe(true);
     expect(isActive(projects, "/dashboard/billing")).toBe(false);

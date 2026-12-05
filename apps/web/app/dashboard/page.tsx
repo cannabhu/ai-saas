@@ -1,37 +1,48 @@
-import { Button } from "../../components/ui/button";
-import { EmptyState } from "../../components/ui/empty-state";
+import { unstable_rethrow } from "next/navigation";
+import type { Plan, Project } from "@askwell/shared";
+import { ProjectsManager } from "../../components/projects/projects-manager";
+import { ErrorState } from "../../components/ui/error-state";
+import { ensureAccount } from "../../lib/accounts/ensure-account";
+import { PROJECT_COLUMNS, toProject } from "../../lib/projects/project";
+import { createOwnerClient } from "../../lib/supabase";
 
-export default function ProjectsPage() {
-  return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Projects</h1>
-          <p className="text-sm text-muted">Each project is one chat widget for one website.</p>
-        </div>
-      </div>
-      <EmptyState
-        title="No projects yet"
-        description="Create a project, add what your bot should know, and put it on your website."
-        icon={
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.75"
-            strokeLinejoin="round"
-            className="size-5"
-          >
-            <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-          </svg>
-        }
-        action={
-          <Button disabled title="Coming soon">
-            Create project
-          </Button>
-        }
+type Loaded = { ok: true; projects: Project[]; plan: Plan } | { ok: false };
+
+/** The owner's projects (owner client: RLS scopes the read) and their plan, read on the server. */
+async function load(): Promise<Loaded> {
+  try {
+    const [account, owner] = await Promise.all([ensureAccount(), createOwnerClient()]);
+    const { data, error } = await owner
+      .from("projects")
+      .select(PROJECT_COLUMNS)
+      .order("created_at", { ascending: true });
+    if (error) throw error;
+    return { ok: true, projects: data.map(toProject), plan: account.plan };
+  } catch (error) {
+    unstable_rethrow(error); // Next's own signals (dynamic rendering, redirects) must pass through.
+    // The layout redirects signed-out visitors; anything here is a load failure.
+    console.error("Projects page: load failed", error);
+    return { ok: false };
+  }
+}
+
+type ProjectsPageProps = { searchParams?: Promise<{ new?: string | string[] }> };
+
+export default async function ProjectsPage({ searchParams }: ProjectsPageProps) {
+  const [loaded, params] = await Promise.all([load(), searchParams]);
+  if (!loaded.ok) {
+    return (
+      <ErrorState
+        title="We couldn't load your projects"
+        description="Please reload the page. If it keeps happening, try again in a few minutes."
       />
-    </div>
+    );
+  }
+  return (
+    <ProjectsManager
+      projects={loaded.projects}
+      plan={loaded.plan}
+      startCreating={params?.new === "1"}
+    />
   );
 }

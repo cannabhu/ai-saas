@@ -240,6 +240,9 @@ importers:
         specifier: ^0.0.1
         version: 0.0.1
     devDependencies:
+      '@askwell/widget':
+        specifier: workspace:*
+        version: link:../widget
       '@tailwindcss/postcss':
         specifier: ^4.3.5
         version: 4.3.5
@@ -261,9 +264,15 @@ importers:
 
   apps/widget:
     devDependencies:
+      '@askwell/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2
+      jsdom:
+        specifier: ^31.0.1
+        version: 31.0.1(@noble/hashes@1.8.0)
 
   packages/db:
     devDependencies:

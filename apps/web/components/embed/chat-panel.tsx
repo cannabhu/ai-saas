@@ -5,6 +5,7 @@ import { APP_NAME, MAX_MESSAGE_LENGTH, type WidgetConfig } from "@askwell/shared
 import { cn } from "../ui/cn";
 import { getReply as defaultGetReply } from "./get-reply";
 import { createParentBridge, type ParentBridge } from "./parent-bridge";
+import { uuid } from "./uuid";
 import { getVisitorId } from "./visitor-id";
 
 /** Show the characters-left counter once the message is this close to the limit. */
@@ -75,7 +76,7 @@ export function ChatPanel({
     if (!canSend) return;
     const body = trimmed;
     setDraft("");
-    setMessages((m) => [...m, { id: crypto.randomUUID(), role: "visitor", body }]);
+    setMessages((m) => [...m, { id: uuid(), role: "visitor", body }]);
     setTyping(true);
     let reply: ChatMessage;
     try {
@@ -86,9 +87,9 @@ export function ChatPanel({
         message: body,
       });
       conversationId.current = res.conversationId;
-      reply = { id: crypto.randomUUID(), role: "bot", body: res.reply };
+      reply = { id: uuid(), role: "bot", body: res.reply };
     } catch {
-      reply = { id: crypto.randomUUID(), role: "bot", body: ERROR_REPLY, error: true };
+      reply = { id: uuid(), role: "bot", body: ERROR_REPLY, error: true };
     }
     setTyping(false);
     setMessages((m) => [...m, reply]);

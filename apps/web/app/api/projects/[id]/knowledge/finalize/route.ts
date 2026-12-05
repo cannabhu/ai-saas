@@ -6,7 +6,7 @@ import {
 } from "@askwell/shared";
 import type { FinalizeKnowledgeResponse } from "@askwell/shared";
 import { KNOWLEDGE_BUCKET, processSource } from "../../../../../../lib/knowledge/process-source";
-import { removeFiles } from "../../../../../../lib/knowledge/reserve";
+import { removeFilesOrThrow } from "../../../../../../lib/knowledge/reserve";
 import { SOURCE_COLUMNS, toKnowledgeSource } from "../../../../../../lib/knowledge/source";
 import { getOwnedProject } from "../../../../../../lib/projects/get-owned-project";
 import {
@@ -27,22 +27,61 @@ interface Context {
 
 const PDF_MAGIC = [0x25, 0x50, 0x44, 0x46, 0x2d]; // "%PDF-"
 
-/** Why the uploaded file is refused, or null if it passes the real checks (§9 File upload). */
+/** Storage answers a missing object with HTTP 400 and `statusCode: "404"`. */
+function isMissingObject(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) return false;
+  const { status, statusCode } = error as { status?: unknown; statusCode?: unknown };
+  return status === 404 || statusCode === "404";
+}
+
+const NOT_RECEIVED = "We didn't receive the file. Upload it again.";
+
+/**
+ * Why the uploaded file is refused, or null if it passes the real checks (§9 File
+ * upload). A Storage failure other than a missing file throws: it says nothing
+ * about the file, so the caller lets the owner retry instead of refusing it.
+ */
 async function checkFile(db: ServiceClient, key: string, type: string): Promise<string | null> {
   const storage = db.storage.from(KNOWLEDGE_BUCKET);
   const info = await storage.info(key);
-  if (info.error || !info.data) return "We didn't receive the file. Upload it again.";
+  if (info.error) {
+    if (isMissingObject(info.error)) return NOT_RECEIVED;
+    throw info.error;
+  }
   const size = info.data.size ?? 0;
   if (size <= 0) return "The file is empty.";
   if (size > MAX_KNOWLEDGE_FILE_BYTES) return "The file is larger than 10 MB.";
 
   if (type === "pdf") {
     const file = await storage.download(key);
-    if (file.error || !file.data) return "We couldn't read the file. Upload it again.";
+    if (file.error) {
+      if (isMissingObject(file.error)) return NOT_RECEIVED;
+      throw file.error;
+    }
     const head = new Uint8Array(await file.data.slice(0, PDF_MAGIC.length).arrayBuffer());
     if (!PDF_MAGIC.every((byte, i) => head[i] === byte)) return "This file isn't a valid PDF.";
   }
   return null;
+}
+
+/**
+ * Puts a claimed source back to `uploading` after a failure, so finalize can be
+ * retried (it checks the file again) and the 2-hour reclaim still covers it.
+ */
+async function releaseClaim(db: ServiceClient, sourceId: string): Promise<void> {
+  const { error } = await db
+    .from("knowledge_sources")
+    .update({ status: "uploading" })
+    .eq("id", sourceId)
+    .eq("status", "processing");
+  if (error) console.error("Knowledge claim not released", { sourceId, error: error.name });
+}
+
+/** Deletes a refused file, then its source. The file goes first so the row keeps its key. */
+async function rejectSource(db: ServiceClient, sourceId: string, key: string): Promise<void> {
+  await removeFilesOrThrow(db, [key]);
+  const { error } = await db.from("knowledge_sources").delete().eq("id", sourceId);
+  if (error) throw error;
 }
 
 /**
@@ -95,12 +134,17 @@ export async function POST(request: Request, context: Context): Promise<Response
       return errorResponse("conflict", "This source has no file to finalize.");
     }
 
-    const refusal = await checkFile(db, claimed.storage_key, claimed.type);
-    if (refusal) {
-      await removeFiles(db, [claimed.storage_key]);
-      const { error: deleteError } = await db.from("knowledge_sources").delete().eq("id", sourceId);
-      if (deleteError) throw deleteError;
-      return errorResponse("file_rejected", refusal);
+    // Any failure from here to the answer releases the claim: a retry checks the
+    // file again (a refused file whose delete half-failed is refused again).
+    try {
+      const refusal = await checkFile(db, claimed.storage_key, claimed.type);
+      if (refusal) {
+        await rejectSource(db, sourceId, claimed.storage_key);
+        return errorResponse("file_rejected", refusal);
+      }
+    } catch (error) {
+      await releaseClaim(db, sourceId);
+      throw error;
     }
 
     after(() => processSource(sourceId));

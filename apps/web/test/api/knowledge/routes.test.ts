@@ -56,6 +56,7 @@ const finalize = await import("../../../app/api/projects/[id]/knowledge/finalize
 const remove = await import("../../../app/api/knowledge/[id]/route");
 
 const ok = (data: unknown): Result => ({ data, error: null });
+const fail = (message: string): Result => ({ data: null, error: { message } });
 const reserved =
   (accepted: boolean, reclaimed: string[] = []) =>
   () =>
@@ -140,6 +141,39 @@ describe("POST /api/projects/:id/knowledge", () => {
     clients.service = service.client;
     await paste.POST(jsonRequest(body), params(PROJECT_ID));
     expect(service.storage.removed).toEqual([`${PROJECT_ID}/old.pdf`]);
+  });
+
+  it("logs (and doesn't fail on) reclaimed files Storage can't delete", async () => {
+    const service = fakeClient(() => ok(sourceRow()), reserved(true, [`${PROJECT_ID}/old.pdf`]));
+    service.storage.failRemove = true;
+    clients.service = service.client;
+    expect((await paste.POST(jsonRequest(body), params(PROJECT_ID))).status).toBe(201);
+    expect(console.error).toHaveBeenCalledWith(
+      "Knowledge files not deleted",
+      expect.objectContaining({ keys: [`${PROJECT_ID}/old.pdf`] }),
+    );
+  });
+
+  it("gives the slot back when the source can't be read after reserving", async () => {
+    const service = fakeClient(
+      (q) => (q.kind === "select" ? fail("db down") : ok(null)),
+      reserved(true),
+    );
+    clients.service = service.client;
+    const response = await paste.POST(jsonRequest(body), params(PROJECT_ID));
+    expect(response.status).toBe(500);
+    expect(service.queries.find((q) => q.kind === "delete")?.eq).toEqual({ id: SOURCE_ID });
+    expect(afterTasks).toHaveLength(0);
+  });
+
+  it("still processes the text if giving the slot back fails, so it never stays processing", async () => {
+    const service = fakeClient(() => fail("db down"), reserved(true));
+    clients.service = service.client;
+    const response = await paste.POST(jsonRequest(body), params(PROJECT_ID));
+    expect(response.status).toBe(500);
+    expect(afterTasks).toHaveLength(1);
+    await afterTasks[0]?.();
+    expect(processSource).toHaveBeenCalledWith(SOURCE_ID, { text: "We ship worldwide." });
   });
 
   it("is a 404 for another owner's project, before any service-client call", async () => {
@@ -231,6 +265,29 @@ describe("POST /api/projects/:id/knowledge/upload-url", () => {
     expect(response.status).toBe(500);
     const deleted = service.queries.find((q) => q.kind === "delete");
     expect(deleted?.eq).toEqual({ id: SOURCE_ID });
+  });
+
+  it("gives the slot back when the source can't be read after signing", async () => {
+    const service = fakeClient(
+      (q) => (q.kind === "select" ? fail("db down") : ok(null)),
+      reserved(true),
+    );
+    clients.service = service.client;
+    const response = await uploadUrl.POST(jsonRequest(body), params(PROJECT_ID));
+    expect(response.status).toBe(500);
+    expect(service.queries.find((q) => q.kind === "delete")?.eq).toEqual({ id: SOURCE_ID });
+  });
+
+  it("logs the source id when giving the slot back fails (the 2-hour reclaim takes it)", async () => {
+    const service = fakeClient(() => fail("db down"), reserved(true));
+    service.storage.failSignedUrl = true;
+    clients.service = service.client;
+    const response = await uploadUrl.POST(jsonRequest(body), params(PROJECT_ID));
+    expect(response.status).toBe(500);
+    expect(console.error).toHaveBeenCalledWith(
+      "Knowledge reservation not released",
+      expect.objectContaining({ sourceId: SOURCE_ID }),
+    );
   });
 
   it("is a 404 for another owner's project", async () => {
@@ -330,7 +387,68 @@ describe("POST /api/projects/:id/knowledge/finalize", () => {
     const { service } = setup(sourceRow({ type: "md", storage_key: KEY }));
     const response = await finalize.POST(jsonRequest(body), params(PROJECT_ID));
     expect(response.status).toBe(422);
+    expect((await errorOf(response)).message).toBe("We didn't receive the file. Upload it again.");
     expect(service.queries.some((q) => q.kind === "delete")).toBe(true);
+  });
+
+  /** The query that puts the claim back to `uploading`, if any. */
+  const release = (queries: Query[]) =>
+    queries.find((q) => q.kind === "update" && q.eq.status === "processing");
+
+  it.each([
+    ["info", "md"],
+    ["download", "pdf"],
+  ] as const)(
+    "a Storage outage on %s is a retryable 500: nothing deleted, source back to uploading",
+    async (call, type) => {
+      const { service } = setup(sourceRow({ type, storage_key: KEY }));
+      service.storage.files.set(KEY, pdfBytes);
+      if (call === "info") service.storage.failInfo = true;
+      else service.storage.failDownload = true;
+
+      const response = await finalize.POST(jsonRequest(body), params(PROJECT_ID));
+      expect(response.status).toBe(500);
+      expect(service.storage.removed).toEqual([]);
+      expect(service.queries.some((q) => q.kind === "delete")).toBe(false);
+      const released = release(service.queries);
+      expect(released?.ops[0]).toEqual(["update", { status: "uploading" }]);
+      expect(released?.eq).toEqual({ id: SOURCE_ID, status: "processing" });
+      expect(afterTasks).toHaveLength(0);
+    },
+  );
+
+  it("keeps a refused file's source (back to uploading) if Storage can't delete the file", async () => {
+    const { service } = setup(sourceRow({ type: "pdf", storage_key: KEY }));
+    service.storage.files.set(KEY, new TextEncoder().encode("<html>"));
+    service.storage.failRemove = true;
+    const response = await finalize.POST(jsonRequest(body), params(PROJECT_ID));
+    expect(response.status).toBe(500);
+    expect(service.queries.some((q) => q.kind === "delete")).toBe(false);
+    expect(release(service.queries)).toBeDefined();
+  });
+
+  it("puts the source back to uploading if deleting a refused source fails, and a retry refuses it", async () => {
+    const claimed = sourceRow({ type: "pdf", storage_key: KEY });
+    let deleteFails = true;
+    const service = fakeClient((q) => {
+      if (q.kind === "update" && q.eq.status === "uploading") return ok(claimed);
+      if (q.kind === "delete" && deleteFails) return fail("db down");
+      return ok(null);
+    });
+    clients.service = service.client;
+    clients.owner = fakeClient(() => ok(null)).client;
+    service.storage.files.set(KEY, new TextEncoder().encode("<html>"));
+
+    const first = await finalize.POST(jsonRequest(body), params(PROJECT_ID));
+    expect(first.status).toBe(500);
+    expect(service.storage.files.has(KEY)).toBe(false);
+    expect(release(service.queries)).toBeDefined();
+
+    // The retry finds no file: refused again, and the source goes this time.
+    deleteFails = false;
+    const retry = await finalize.POST(jsonRequest(body), params(PROJECT_ID));
+    expect(retry.status).toBe(422);
+    expect(afterTasks).toHaveLength(0);
   });
 
   it("accepts md and txt without a byte check", async () => {
@@ -369,6 +487,15 @@ describe("DELETE /api/knowledge/:id", () => {
     expect(owner.queries[0]).toMatchObject({ table: "knowledge_sources", kind: "select" });
     expect(service.storage.removed).toEqual([KEY]);
     expect(service.queries.find((q) => q.kind === "delete")?.eq).toEqual({ id: SOURCE_ID });
+  });
+
+  it("keeps the source when Storage can't delete its file, so the owner can retry", async () => {
+    clients.owner = fakeClient(() => ok({ id: SOURCE_ID, storage_key: KEY })).client;
+    const service = fakeClient(() => ok(null));
+    service.storage.failRemove = true;
+    clients.service = service.client;
+    expect((await remove.DELETE(del(), params(SOURCE_ID))).status).toBe(500);
+    expect(service.queries.some((q) => q.kind === "delete")).toBe(false);
   });
 
   it("deletes pasted text without touching Storage", async () => {

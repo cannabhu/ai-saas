@@ -1,0 +1,80 @@
+import { describe, expect, it } from "vitest";
+import { NAV_ITEMS, isActive, navHref, type NavItem } from "../../components/dashboard/nav-items";
+import {
+  parseProjectPath,
+  projectHref,
+  switchProjectHref,
+} from "../../components/dashboard/project-path";
+
+const A = "3f1c2b6e-8a4d-4c1e-9b7a-2d5e6f708192";
+const B = "b7d1f0aa-2c3e-4f50-8a61-7b8c9d0e1f23";
+const item = (label: string) => NAV_ITEMS.find((i) => i.label === label) as NavItem;
+
+describe("parseProjectPath", () => {
+  it.each([
+    ["/dashboard", null, null],
+    [null, null, null],
+    ["/dashboard/billing", null, null],
+    ["/dashboard/projects", null, null],
+    [`/dashboard/projects/${A}`, A, null],
+    [`/dashboard/projects/${A}/install`, A, "install"],
+    [`/dashboard/projects/${A}/conversations/123`, A, "conversations"],
+  ])("%s → project %s, section %s", (pathname, projectId, section) => {
+    expect(parseProjectPath(pathname)).toEqual({ projectId, section });
+  });
+});
+
+describe("switchProjectHref", () => {
+  it("keeps the current section for the new project", () => {
+    expect(switchProjectHref(`/dashboard/projects/${A}/install`, B)).toBe(
+      `/dashboard/projects/${B}/install`,
+    );
+  });
+
+  it("drops deeper ids that belong to the old project", () => {
+    expect(switchProjectHref(`/dashboard/projects/${A}/conversations/c1`, B)).toBe(
+      `/dashboard/projects/${B}/conversations`,
+    );
+  });
+
+  it("goes to the project's page from its page or from outside a project", () => {
+    expect(switchProjectHref(`/dashboard/projects/${A}`, B)).toBe(`/dashboard/projects/${B}`);
+    expect(switchProjectHref("/dashboard", B)).toBe(`/dashboard/projects/${B}`);
+  });
+});
+
+describe("navHref", () => {
+  it("uses the current project id for per-project sections", () => {
+    expect(navHref(item("Install"), projectHref(A, "knowledge"))).toBe(
+      `/dashboard/projects/${A}/install`,
+    );
+  });
+
+  it("goes to /dashboard for per-project sections with no project selected", () => {
+    expect(navHref(item("Install"), "/dashboard")).toBe("/dashboard");
+  });
+
+  it("has no link for sections not built yet", () => {
+    for (const label of ["Knowledge", "Conversations", "Customize", "Usage", "Billing"]) {
+      expect(navHref(item(label), projectHref(A)), label).toBeUndefined();
+    }
+  });
+
+  it("keeps Projects at /dashboard everywhere", () => {
+    expect(navHref(item("Projects"), projectHref(A, "install"))).toBe("/dashboard");
+  });
+});
+
+describe("isActive", () => {
+  it("marks Install only on the install section", () => {
+    expect(isActive(item("Install"), `/dashboard/projects/${A}/install`)).toBe(true);
+    expect(isActive(item("Install"), `/dashboard/projects/${A}`)).toBe(false);
+    expect(isActive(item("Install"), "/dashboard")).toBe(false);
+  });
+
+  it("marks Projects on /dashboard and a project's own page, not its sections", () => {
+    expect(isActive(item("Projects"), "/dashboard")).toBe(true);
+    expect(isActive(item("Projects"), `/dashboard/projects/${A}`)).toBe(true);
+    expect(isActive(item("Projects"), `/dashboard/projects/${A}/install`)).toBe(false);
+  });
+});

@@ -348,6 +348,10 @@ docs/
 | `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`                            | Client + server | Yes     |
 | `NEXT_PUBLIC_APP_URL`                                                            | Client + server | Yes     |
 | `LANDING_WIDGET_KEY`                                                             | Server (read at request time) | No (it is a public key, but per-environment config) |
+| `SUPABASE_PROJECT_REF`                                                           | Dev tooling (`pnpm db:types`) | No (not secret, but local only) |
+| `SUPABASE_ACCESS_TOKEN`                                                          | Dev tooling (`pnpm db:types`) | No      |
+
+Agents use the Supabase MCP type generator, so neither `SUPABASE_PROJECT_REF` nor `SUPABASE_ACCESS_TOKEN` is needed in agent sandboxes or Vercel.
 
 `.env.example` lists every variable with no values. `.env` is never committed.
 

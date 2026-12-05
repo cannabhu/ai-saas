@@ -8,10 +8,12 @@ vi.mock("@supabase/supabase-js", () => ({ createClient }));
 
 const { createServiceClient } = await import("../../lib/supabase/service");
 const { MissingEnvError } = await import("../../lib/supabase/errors");
+const { uncachedFetch } = await import("../../lib/supabase/fetch");
 
 interface ServiceOptions {
   auth: { persistSession: boolean; autoRefreshToken: boolean; detectSessionInUrl: boolean };
   accessToken?: unknown;
+  global?: { fetch?: unknown };
 }
 
 beforeEach(() => {
@@ -21,6 +23,12 @@ beforeEach(() => {
 });
 
 describe("createServiceClient", () => {
+  it("opts every request out of Next's fetch memoization", () => {
+    createServiceClient();
+    const [, , options] = createClient.mock.calls[0] as [string, string, ServiceOptions];
+    expect(options.global?.fetch).toBe(uncachedFetch);
+  });
+
   it("uses the secret key with no session persistence", () => {
     createServiceClient();
     const [url, key, options] = createClient.mock.calls[0] as [string, string, ServiceOptions];

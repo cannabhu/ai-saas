@@ -5,6 +5,7 @@ import "server-only";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@askwell/db/types";
 import { requireValue } from "./errors";
+import { uncachedFetch } from "./fetch";
 
 /**
  * Supabase client with the secret key (service_role). For visitor routes, the
@@ -18,6 +19,8 @@ export function createServiceClient() {
 
   return createClient<Database>(url, secretKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    // Never share a read within a render (see fetch.ts).
+    global: { fetch: uncachedFetch },
   });
 }
 

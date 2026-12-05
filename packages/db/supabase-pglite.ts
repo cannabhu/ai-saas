@@ -33,7 +33,11 @@ export interface TestDb {
     params?: QueryParams,
   ): Promise<Results<T>>;
   /** Runs as `authenticated` with the given Clerk user id as `sub`. */
-  asOwner<T = Record<string, unknown>>(sub: string, sql: string, params?: QueryParams): Promise<Results<T>>;
+  asOwner<T = Record<string, unknown>>(
+    sub: string,
+    sql: string,
+    params?: QueryParams,
+  ): Promise<Results<T>>;
   /** Runs as `anon`, with no `sub`. */
   asAnon<T = Record<string, unknown>>(sql: string, params?: QueryParams): Promise<Results<T>>;
   /** Runs as `service_role` (bypasses RLS, like the server's secret key). */
@@ -90,9 +94,12 @@ export async function createTestDb(options: { migrationsDir?: string } = {}): Pr
     try {
       await pg.exec(sql);
     } catch (error) {
-      throw new Error(`Migration ${name} failed: ${error instanceof Error ? error.message : String(error)}`, {
-        cause: error,
-      });
+      throw new Error(
+        `Migration ${name} failed: ${error instanceof Error ? error.message : String(error)}`,
+        {
+          cause: error,
+        },
+      );
     }
   }
 

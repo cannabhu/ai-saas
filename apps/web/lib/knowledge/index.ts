@@ -7,4 +7,11 @@ export {
   type ProcessingFailure,
 } from "./process-source";
 export { SOURCE_COLUMNS, toKnowledgeSource, type SourceRow } from "./source";
-export { removeFiles, reserveSource, sourceLimitMessage, type Reservation } from "./reserve";
+export {
+  releaseReservation,
+  removeFiles,
+  removeFilesOrThrow,
+  reserveSource,
+  sourceLimitMessage,
+  type Reservation,
+} from "./reserve";

@@ -1,6 +1,6 @@
 import { knowledgeIdParamsSchema } from "@askwell/shared";
 import type { DeleteKnowledgeResponse } from "@askwell/shared";
-import { removeFiles } from "../../../../lib/knowledge/reserve";
+import { removeFilesOrThrow } from "../../../../lib/knowledge/reserve";
 import { errorResponse, parseWith, unexpectedError } from "../../../../lib/projects/http";
 import { createOwnerClient, createServiceClient } from "../../../../lib/supabase";
 
@@ -27,9 +27,10 @@ export async function DELETE(_request: Request, context: Context): Promise<Respo
     if (!source) return errorResponse("not_found", "Knowledge source not found.");
 
     // Owners can't write knowledge_sources or Storage: the service client does it,
-    // now that ownership is checked.
+    // now that ownership is checked. The file goes first: if Storage fails, the row
+    // (and its key) stays, so the owner can retry.
     const db = createServiceClient();
-    if (source.storage_key) await removeFiles(db, [source.storage_key]);
+    if (source.storage_key) await removeFilesOrThrow(db, [source.storage_key]);
     const { error: deleteError } = await db.from("knowledge_sources").delete().eq("id", source.id); // chunks cascade
     if (deleteError) throw deleteError;
 

@@ -215,6 +215,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@arcjet/next':
+        specifier: ^1.17.0
+        version: 1.17.0(next@16.5.0(@babel/core@7.29.17(supports-color@7.2.0))(@types/node@24.19.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
       '@askwell/db':
         specifier: workspace:*
         version: link:../../packages/db
@@ -230,6 +233,9 @@ importers:
       next:
         specifier: ^16.5.0
         version: 16.5.0(@babel/core@7.29.17(supports-color@7.2.0))(@types/node@24.19.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      openai:
+        specifier: ^7.69.0
+        version: 7.69.0(undici@8.14.1)(zod@4.6.7)
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -239,6 +245,9 @@ importers:
       server-only:
         specifier: ^0.0.1
         version: 0.0.1
+      unpdf:
+        specifier: ^2.2.3
+        version: 2.2.3
     devDependencies:
       '@askwell/widget':
         specifier: workspace:*
@@ -297,6 +306,72 @@ packages:
   '@alloc/quick-lru@5.3.0':
     resolution: {integrity: sha512-U4+70Pc5ZS9osnCBCE5Jha/ciHM+Yp+CNMNC/7HvYbNRk1Ldd+f7qO65W5qfhu/TCv+/ozljlXXe9Nj8419DMA==}
     engines: {node: '>=10'}
+
+  '@arcjet/analyze-wasm@1.17.0':
+    resolution: {integrity: sha512-2Hp3on9LMIwMOBlSfWdd9ONfnKTGCbl7GfGq1QOqx4Iv5fdzOvswfnjthsAIoQZ2wvm34AUArQxyO+zrms63AA==}
+    engines: {node: '>=22.21.0 <23 || >=24.5.0'}
+
+  '@arcjet/analyze@1.17.0':
+    resolution: {integrity: sha512-HLhNHYokTGfiaGdh8LnHkc1DBrr6m2ce5ki6wIZ07s4qpZoluGWzNhZfhbEwz6fHAszL5/YGhOjos8E6RYeh9w==}
+    engines: {node: '>=22.21.0 <23 || >=24.5.0'}
+
+  '@arcjet/body@1.17.0':
+    resolution: {integrity: sha512-SsMP9t+DG5MK83XAhXobCZQX3Vl8SaYtY5jTAT3KkXExbIQYN0fUZfKoDW3awAZGNhw6v4NXlCQ08u4Tah9a3w==}
+    engines: {node: '>=22.21.0 <23 || >=24.5.0'}
+
+  '@arcjet/cache@1.17.0':
+    resolution: {integrity: sha512-CxdxZvoLI5tTNcvUkUYWNVsa49k1ZjU+dV7dcslXc14hgrPmXWcZ1FmxV3ToKesCAc5P2QgSJqcyhh0FUgk6dQ==}
+    engines: {node: '>=22.21.0 <23 || >=24.5.0'}
+
+  '@arcjet/duration@1.17.0':
+    resolution: {integrity: sha512-feCNKFQEO/iIXyc0uNWO+py2ERv8PESWhW09VxmYHZ5+cmODR48wFX+9NOckAsZklEW35lUcj9Uxc+bqOtDsaw==}
+    engines: {node: '>=22.21.0 <23 || >=24.5.0'}
+
+  '@arcjet/env@1.17.0':
+    resolution: {integrity: sha512-jFtPo6PMIRAxRQ7pVB+0FyPtBgKODT7goLtDYGSmdN8piNa5/Kf9Sth+jTi27OgPHNGqxGlwHOrJswOycGuyLg==}
+    engines: {node: '>=22.21.0 <23 || >=24.5.0'}
+
+  '@arcjet/headers@1.17.0':
+    resolution: {integrity: sha512-We6RV34vctg9KGUPTa9+d3hHb0paCg02YmMVgMN30lTAZdYny1zeJeOisx9yYexKR7FBta7djcKDHsgc7rsc/w==}
+    engines: {node: '>=22.21.0 <23 || >=24.5.0'}
+
+  '@arcjet/ip@1.17.0':
+    resolution: {integrity: sha512-uI8/kzERr8Kfs6XWYq2xUbbcGmc1jnuDMLNc4jNDmg15eKTaBCVGQnjZRqN5XX3dFUD/i2geDxHsKp6gQImCdw==}
+    engines: {node: '>=22.21.0 <23 || >=24.5.0'}
+
+  '@arcjet/logger@1.17.0':
+    resolution: {integrity: sha512-y1rkjnhN32xfnEBo+y5jfMRbdV8rbTvLfuDKklqk1XEyAx9dJN62FubDrM0Yz1pg9fx47Cul6+FOLDG5CBUdgA==}
+    engines: {node: '>=22.21.0 <23 || >=24.5.0'}
+
+  '@arcjet/next@1.17.0':
+    resolution: {integrity: sha512-8EbnjwC1SWl8W4zemp5x3LsC3I+NCqIodaz0Bdeim4t7clM3K5Sn5g841UyrxpdaWV1N2nTQN3K6Af3JE1tLBg==}
+    engines: {node: '>=22.21.0 <23 || >=24.5.0'}
+    peerDependencies:
+      next: '>=13'
+
+  '@arcjet/protocol@1.17.0':
+    resolution: {integrity: sha512-s8SFdyBMEXUxw84KSsuIVDyRcWuRUYYBrkXuhXl+UeZbzAu7jXDzYsYNiVKQbxC38iRuzDS1obyw82y0wja2ow==}
+    engines: {node: '>=22.21.0 <23 || >=24.5.0'}
+
+  '@arcjet/runtime@1.17.0':
+    resolution: {integrity: sha512-I9YahMOPKqK10wX2oN0ttCGXxtpjvtpFs4PpbBR2anLIQQhD3v7IqJ3eCe/JzOw2ppG8xOOuPXXN8hiYLjvxNQ==}
+    engines: {node: '>=22.21.0 <23 || >=24.5.0'}
+
+  '@arcjet/skills@1.17.0':
+    resolution: {integrity: sha512-SiSSWiVFzd4SzYLNa5DAiX+18lvA1uXiV4JggfkfBGzGMoorpuQZ3FXVASM12pnF2WJ465zN8MlSy9qfgyxihQ==}
+    engines: {node: '>=22.21.0 <23 || >=24.5.0'}
+
+  '@arcjet/sprintf@1.17.0':
+    resolution: {integrity: sha512-w1jNUWEghs+nSk85XSD5l1sVumQVBru5s7GGhJnwged/sm2eiKbduAcXYxAgZnNy9XT3uQHCYyDFCZiNc2/wJA==}
+    engines: {node: '>=22.21.0 <23 || >=24.5.0'}
+
+  '@arcjet/stable-hash@1.17.0':
+    resolution: {integrity: sha512-1zonJV3dd5YW+Py9ADXF1LTqgxoSoTyEkKKY3F6V/TUtTmaiBlk2B3CAhXvu8cpD8C5H5bhwpVIg3yL7ihxiCw==}
+    engines: {node: '>=22.21.0 <23 || >=24.5.0'}
+
+  '@arcjet/transport@1.17.0':
+    resolution: {integrity: sha512-hLjnCdMwWbrooc2/vV1RSDIvxSAfb3G2iSY8HoBD+Nkr7LhG8tj/ldLtTS2uEYmDvpwZpU9Xx7216jx1IhJ/fw==}
+    engines: {node: '>=22.21.0 <23 || >=24.5.0'}
 
   '@babel/code-frame@7.29.17':
     resolution: {integrity: sha512-IdlVpcDeoDATtN2cfmnVk0A4XJKhu7SlpGuSaiOFdko09YC1MD07WokWUSEdw5R2o4o8VObX2LzViQW6VXnzkA==}
@@ -369,6 +444,9 @@ packages:
     resolution: {integrity: sha512-kzo3lZUbI0gARA4QvhmOTH/aws2SrZ880ECQRIjPPSrdfBM0bZCkj1U7UN2fB0GNeXayqCiLVXa2+1jAhn377Q==}
     engines: {node: '>=6.9.0'}
 
+  '@bufbuild/protobuf@2.17.0':
+    resolution: {integrity: sha512-hcPkSz6D7MiTU/5VBBhK+kxaYDoOdQ6yJRFJ3kS8Nydp+VZXfg1vrpABKPNod8bXMufsVCmiUJVIKFzCzta4uw==}
+
   '@clerk/backend@3.36.0':
     resolution: {integrity: sha512-M0hdKNZflm2L6FtZ0aRyZIRypxVtnfuMQV44Y9/m8riyznpFrPCf02gNCOITthHzepChzFx4XuVOG5QHVLmFgw==}
     engines: {node: '>=20.9.0'}
@@ -406,6 +484,24 @@ packages:
         optional: true
       react-dom:
         optional: true
+
+  '@connectrpc/connect-node@2.3.0':
+    resolution: {integrity: sha512-kcQgV4GqFIESsl0MOHInC9/wNYU4aJDvG1OfGR5Lq6/l0gqycSGqEk+fixXGcUtPLc8vJBgS4V1nTmWlh4o9gw==}
+    engines: {node: '>=22'}
+    peerDependencies:
+      '@bufbuild/protobuf': ^2.7.0
+      '@connectrpc/connect': 2.3.0
+
+  '@connectrpc/connect-web@2.3.0':
+    resolution: {integrity: sha512-JPXOiWaVsj+ZwaXOQjwvhc0ORnkl0a1w36Qyl3j1WTuak6/VYyuWGl1Aq8I60gQfQRjsjLLFGr64tO0sjwstcg==}
+    peerDependencies:
+      '@bufbuild/protobuf': ^2.7.0
+      '@connectrpc/connect': 2.3.0
+
+  '@connectrpc/connect@2.3.0':
+    resolution: {integrity: sha512-rjAn8L9KbAZrkwiB8m1qzDsLs74hkYmwwM2iSWuxTPVOTRm/EZw31smKbQqPU50AXqJC5eKKpEnA6Uf/swQOgQ==}
+    peerDependencies:
+      '@bufbuild/protobuf': ^2.7.0
 
   '@ecies/ciphers@0.2.7':
     resolution: {integrity: sha512-gpl+Ipy9BY+MM9S9MGm9+DpvUIwdIaRDSJuDuV67ByLUxEocz/sLlxyX0keKOC1eFl9H0pAWdtMh1TlWs8J4/Q==}
@@ -1580,6 +1676,10 @@ packages:
     resolution: {integrity: sha512-Cxwpt2SfTzTtXcfOlzGEee8O+c+MmUgGrNiBcXnuWxuFJHe6a5Hz7qwhwe5OgaSYI0IJvkLqWX1ASG+cJOkEiA==}
     engines: {node: '>=10'}
 
+  arcjet@1.17.0:
+    resolution: {integrity: sha512-O5ZC5p4JOuxd7roeOEa85YSDW3WNkTIHJsWvJAEdypg1vausYZi1GNiIbub9hhQVTxgAS1Ku4U+SpVUss7IZeQ==}
+    engines: {node: '>=22.21.0 <23 || >=24.5.0'}
+
   argparse@2.0.1:
     resolution: {integrity: sha512-8+9WqebbFzpX9OR+Wa6O29asIogeRMzcGtAINdpMHHyAg10f05aSFVBbcEqGf/PXw1EjAZ+q2/bEBg3DvurK3Q==}
 
@@ -2584,6 +2684,33 @@ packages:
     resolution: {integrity: sha512-5vvB5+W7ePv+p3uqxi+RcW1XAzLW0/hxt3/4X4Lc4qHudzOhmBiBwOY6DRob4WnanAEGvNcLjF+KNOufrUoEQw==}
     engines: {node: '>=12.20.0'}
 
+  openai@7.69.0:
+    resolution: {integrity: sha512-zFuA6A69+xt/V+y2GKjDjT8hIX4Rtlem+uWvVoQQnbaUwOpWqh8dVwzF+P15ca4uG7mo73jCiSMkWEx1c2lYsg==}
+    engines: {node: '>=22.0.0'}
+    peerDependencies:
+      '@aws-sdk/credential-provider-node': '>=3.972.0 <4'
+      '@smithy/hash-node': '>=4.3.0 <5'
+      '@smithy/signature-v4': '>=5.4.0 <6'
+      google-auth-library: '>=9.15.1 <12'
+      undici: '>=5 <9'
+      ws: ^8.21.0
+      zod: ^3.25 || ^4.0
+    peerDependenciesMeta:
+      '@aws-sdk/credential-provider-node':
+        optional: true
+      '@smithy/hash-node':
+        optional: true
+      '@smithy/signature-v4':
+        optional: true
+      google-auth-library:
+        optional: true
+      undici:
+        optional: true
+      ws:
+        optional: true
+      zod:
+        optional: true
+
   optionator@0.9.4:
     resolution: {integrity: sha512-6IpQ7mKUxRcZNLIObR0hz7lxsapSSIYNZJwXPGeF0mTVqGKFIXj1DQcMoT22S3ROcLyY/rz0PWaWZ9ayWmad9g==}
     engines: {node: '>= 0.8.0'}
@@ -2962,6 +3089,17 @@ packages:
     resolution: {integrity: sha512-mZ8eZekRw1Cv94xAigmXNwZJqvLz8VSt4w61TYkf61twqjTMog818vNzOIbnnuUeyWE5VrKQHG3607WVwRHEGQ==}
     engines: {node: '>=22.19.0'}
 
+  unpdf@2.2.3:
+    resolution: {integrity: sha512-fDdQW4Wh+fYow4W0/Cid+Hh4ql1hw3RxhpwXCVHrDzwOpcptqww5QejjssClz7l/srO1S8ObdYswXQbtg+bjbg==}
+    peerDependencies:
+      '@napi-rs/canvas': ^0.1.69 || ^1.0.0
+      pdfjs-dist: '*'
+    peerDependenciesMeta:
+      '@napi-rs/canvas':
+        optional: true
+      pdfjs-dist:
+        optional: true
+
   unrs-resolver@1.13.0:
     resolution: {integrity: sha512-mcPQo9Vm6kXd84d/WqMiYBi2CcA57QHBX/ev5PoUEb8b2oQzUvJ6xYsfseQblnCncgnVmCZGWiFwK7KkS5JZJA==}
 
@@ -3131,6 +3269,64 @@ snapshots:
 
   '@alloc/quick-lru@5.3.0': {}
 
+  '@arcjet/analyze-wasm@1.17.0': {}
+
+  '@arcjet/analyze@1.17.0':
+    dependencies:
+      '@arcjet/analyze-wasm': 1.17.0
+      '@arcjet/protocol': 1.17.0
+
+  '@arcjet/body@1.17.0': {}
+
+  '@arcjet/cache@1.17.0': {}
+
+  '@arcjet/duration@1.17.0': {}
+
+  '@arcjet/env@1.17.0': {}
+
+  '@arcjet/headers@1.17.0': {}
+
+  '@arcjet/ip@1.17.0': {}
+
+  '@arcjet/logger@1.17.0':
+    dependencies:
+      '@arcjet/sprintf': 1.17.0
+
+  '@arcjet/next@1.17.0(next@16.5.0(@babel/core@7.29.17(supports-color@7.2.0))(@types/node@24.19.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))':
+    dependencies:
+      '@arcjet/body': 1.17.0
+      '@arcjet/env': 1.17.0
+      '@arcjet/headers': 1.17.0
+      '@arcjet/ip': 1.17.0
+      '@arcjet/logger': 1.17.0
+      '@arcjet/protocol': 1.17.0
+      '@arcjet/transport': 1.17.0
+      arcjet: 1.17.0
+      next: 16.5.0(@babel/core@7.29.17(supports-color@7.2.0))(@types/node@24.19.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+
+  '@arcjet/protocol@1.17.0':
+    dependencies:
+      '@arcjet/cache': 1.17.0
+      '@bufbuild/protobuf': 2.17.0
+      '@connectrpc/connect': 2.3.0(@bufbuild/protobuf@2.17.0)
+
+  '@arcjet/runtime@1.17.0': {}
+
+  '@arcjet/skills@1.17.0': {}
+
+  '@arcjet/sprintf@1.17.0': {}
+
+  '@arcjet/stable-hash@1.17.0': {}
+
+  '@arcjet/transport@1.17.0':
+    dependencies:
+      '@arcjet/env': 1.17.0
+      '@arcjet/logger': 1.17.0
+      '@bufbuild/protobuf': 2.17.0
+      '@connectrpc/connect': 2.3.0(@bufbuild/protobuf@2.17.0)
+      '@connectrpc/connect-node': 2.3.0(@bufbuild/protobuf@2.17.0)(@connectrpc/connect@2.3.0(@bufbuild/protobuf@2.17.0))
+      '@connectrpc/connect-web': 2.3.0(@bufbuild/protobuf@2.17.0)(@connectrpc/connect@2.3.0(@bufbuild/protobuf@2.17.0))
+
   '@babel/code-frame@7.29.17':
     dependencies:
       '@babel/helper-validator-identifier': 7.29.17
@@ -3233,6 +3429,8 @@ snapshots:
       '@babel/helper-string-parser': 7.29.17
       '@babel/helper-validator-identifier': 7.29.17
 
+  '@bufbuild/protobuf@2.17.0': {}
+
   '@clerk/backend@3.36.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@clerk/shared': 4.53.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -3274,6 +3472,20 @@ snapshots:
     optionalDependencies:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
+
+  '@connectrpc/connect-node@2.3.0(@bufbuild/protobuf@2.17.0)(@connectrpc/connect@2.3.0(@bufbuild/protobuf@2.17.0))':
+    dependencies:
+      '@bufbuild/protobuf': 2.17.0
+      '@connectrpc/connect': 2.3.0(@bufbuild/protobuf@2.17.0)
+
+  '@connectrpc/connect-web@2.3.0(@bufbuild/protobuf@2.17.0)(@connectrpc/connect@2.3.0(@bufbuild/protobuf@2.17.0))':
+    dependencies:
+      '@bufbuild/protobuf': 2.17.0
+      '@connectrpc/connect': 2.3.0(@bufbuild/protobuf@2.17.0)
+
+  '@connectrpc/connect@2.3.0(@bufbuild/protobuf@2.17.0)':
+    dependencies:
+      '@bufbuild/protobuf': 2.17.0
 
   '@ecies/ciphers@0.2.7(@noble/ciphers@1.3.0)':
     dependencies:
@@ -4145,6 +4357,17 @@ snapshots:
       color-convert: 2.0.1
 
   ansi-styles@5.2.0: {}
+
+  arcjet@1.17.0:
+    dependencies:
+      '@arcjet/analyze': 1.17.0
+      '@arcjet/cache': 1.17.0
+      '@arcjet/duration': 1.17.0
+      '@arcjet/headers': 1.17.0
+      '@arcjet/protocol': 1.17.0
+      '@arcjet/runtime': 1.17.0
+      '@arcjet/skills': 1.17.0
+      '@arcjet/stable-hash': 1.17.0
 
   argparse@2.0.1: {}
 
@@ -5335,6 +5558,11 @@ snapshots:
 
   obug@3.0.0: {}
 
+  openai@7.69.0(undici@8.14.1)(zod@4.6.7):
+    optionalDependencies:
+      undici: 8.14.1
+      zod: 4.6.7
+
   optionator@0.9.4:
     dependencies:
       deep-is: 0.1.4
@@ -5818,6 +6046,8 @@ snapshots:
   undici-types@7.24.6: {}
 
   undici@8.14.1: {}
+
+  unpdf@2.2.3: {}
 
   unrs-resolver@1.13.0:
     dependencies:

@@ -343,6 +343,7 @@ docs/
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`                                              | Client          | Yes     |
 | `CLERK_SECRET_KEY`                                                               | Server          | No      |
 | `OPENAI_API_KEY`                                                                 | Server          | No      |
+| `OPENAI_CHAT_MODEL` (the chat model's name: a small, cheap model; not secret)    | Server          | No      |
 | `CLERK_WEBHOOK_SIGNING_SECRET`                                                   | Server          | No      |
 | `ARCJET_KEY`                                                                     | Server          | No      |
 | `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`                            | Client + server | Yes     |

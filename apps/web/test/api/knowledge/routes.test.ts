@@ -1,0 +1,397 @@
+// @vitest-environment node
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  PROJECT,
+  PROJECT_ID,
+  SOURCE_ID,
+  fakeClient,
+  jsonRequest,
+  params,
+  sourceRow,
+  type Query,
+  type Result,
+} from "./fakes";
+
+// --- mocks -----------------------------------------------------------------
+const afterTasks = vi.hoisted(() => [] as (() => unknown)[]);
+const getOwnedProject = vi.hoisted(() => vi.fn());
+const ensureAccount = vi.hoisted(() => vi.fn());
+const processSource = vi.hoisted(() => vi.fn());
+const clients = vi.hoisted(() => ({
+  service: null as unknown,
+  owner: null as unknown,
+  ownerError: null as unknown,
+}));
+
+vi.mock("server-only", () => ({}));
+vi.mock("next/server", () => ({ after: (task: () => unknown) => afterTasks.push(task) }));
+vi.mock("../../../lib/projects/get-owned-project", () => ({
+  getOwnedProject,
+  ProjectReadError: class extends Error {},
+}));
+vi.mock("../../../lib/accounts/ensure-account", () => ({
+  ensureAccount,
+  AccountError: class extends Error {},
+}));
+vi.mock("../../../lib/knowledge/process-source", () => ({
+  KNOWLEDGE_BUCKET: "knowledge",
+  processSource,
+}));
+vi.mock("../../../lib/supabase", async () => {
+  const errors = await import("../../../lib/supabase/errors");
+  return {
+    ...errors,
+    createServiceClient: () => clients.service,
+    createOwnerClient: async () => {
+      if (clients.ownerError) throw clients.ownerError;
+      return clients.owner;
+    },
+  };
+});
+
+const { NotSignedInError } = await import("../../../lib/supabase/errors");
+const paste = await import("../../../app/api/projects/[id]/knowledge/route");
+const uploadUrl = await import("../../../app/api/projects/[id]/knowledge/upload-url/route");
+const finalize = await import("../../../app/api/projects/[id]/knowledge/finalize/route");
+const remove = await import("../../../app/api/knowledge/[id]/route");
+
+const ok = (data: unknown): Result => ({ data, error: null });
+const reserved =
+  (accepted: boolean, reclaimed: string[] = []) =>
+  () =>
+    ok([{ accepted, source_id: accepted ? SOURCE_ID : null, reclaimed_storage_keys: reclaimed }]);
+const pdfBytes = new TextEncoder().encode("%PDF-1.4\n...rest of a pdf");
+
+async function errorOf(response: Response) {
+  return ((await response.json()) as { error: { code: string; message: string } }).error;
+}
+
+beforeEach(() => {
+  afterTasks.length = 0;
+  processSource.mockReset();
+  getOwnedProject.mockReset();
+  getOwnedProject.mockResolvedValue(PROJECT);
+  ensureAccount.mockReset();
+  ensureAccount.mockResolvedValue({ clerkUserId: "user_a", plan: "free", createdAt: "x" });
+  clients.ownerError = null;
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+afterEach(() => vi.restoreAllMocks());
+
+// --- POST /api/projects/:id/knowledge (paste) --------------------------------
+describe("POST /api/projects/:id/knowledge", () => {
+  const body = { title: "FAQ", content: "We ship worldwide." };
+
+  it("reserves a text source, answers 201 processing, and processes it after the response", async () => {
+    const service = fakeClient(() => ok(sourceRow()), reserved(true));
+    clients.service = service.client;
+
+    const response = await paste.POST(jsonRequest(body), params(PROJECT_ID));
+    expect(response.status).toBe(201);
+    expect(await response.json()).toEqual({
+      source: {
+        id: SOURCE_ID,
+        projectId: PROJECT_ID,
+        title: "FAQ",
+        type: "text",
+        status: "processing",
+        createdAt: "2026-12-05T11:00:00+00:00",
+      },
+    });
+    expect(service.rpcCalls).toEqual([
+      [
+        "reserve_knowledge_source",
+        {
+          p_project_id: PROJECT_ID,
+          p_title: "FAQ",
+          p_type: "text",
+          p_storage_key: null,
+          p_max_sources: 3,
+        },
+      ],
+    ]);
+    expect(processSource).not.toHaveBeenCalled(); // not before the response
+    expect(afterTasks).toHaveLength(1);
+    await afterTasks[0]?.();
+    expect(processSource).toHaveBeenCalledWith(SOURCE_ID, { text: "We ship worldwide." });
+  });
+
+  it("uses Pro's limit when the server says the plan is Pro", async () => {
+    ensureAccount.mockResolvedValue({ clerkUserId: "user_a", plan: "pro", createdAt: "x" });
+    const service = fakeClient(() => ok(sourceRow()), reserved(true));
+    clients.service = service.client;
+    await paste.POST(jsonRequest(body), params(PROJECT_ID));
+    expect(service.rpcCalls[0]?.[1].p_max_sources).toBe(25);
+  });
+
+  it("answers 403 plan_limit at the limit, without processing", async () => {
+    clients.service = fakeClient(() => ok(null), reserved(false)).client;
+    const response = await paste.POST(jsonRequest(body), params(PROJECT_ID));
+    expect(response.status).toBe(403);
+    expect(await errorOf(response)).toEqual({
+      code: "plan_limit",
+      message: "Free includes 3 knowledge sources per project. Upgrade to Pro for up to 25.",
+    });
+    expect(afterTasks).toHaveLength(0);
+  });
+
+  it("deletes the files of reclaimed reservations", async () => {
+    const service = fakeClient(() => ok(sourceRow()), reserved(true, [`${PROJECT_ID}/old.pdf`]));
+    clients.service = service.client;
+    await paste.POST(jsonRequest(body), params(PROJECT_ID));
+    expect(service.storage.removed).toEqual([`${PROJECT_ID}/old.pdf`]);
+  });
+
+  it("is a 404 for another owner's project, before any service-client call", async () => {
+    getOwnedProject.mockResolvedValue(null);
+    const service = fakeClient(() => ok(null), reserved(true));
+    clients.service = service.client;
+    const response = await paste.POST(jsonRequest(body), params(PROJECT_ID));
+    expect(response.status).toBe(404);
+    expect(service.rpcCalls).toEqual([]);
+  });
+
+  it("validates the title and text length", async () => {
+    clients.service = fakeClient(() => ok(null), reserved(true)).client;
+    for (const bad of [
+      { title: "", content: "x" },
+      { title: "FAQ", content: "   " },
+      { title: "FAQ", content: "x".repeat(100_001) },
+      { title: "FAQ", content: "x", extra: 1 },
+    ]) {
+      const response = await paste.POST(jsonRequest(bad), params(PROJECT_ID));
+      expect(response.status, JSON.stringify(bad).slice(0, 60)).toBe(400);
+    }
+    expect((await paste.POST(jsonRequest("{not json"), params(PROJECT_ID))).status).toBe(400);
+    expect((await paste.POST(jsonRequest(body), params("nope"))).status).toBe(400);
+  });
+
+  it("answers 401 when signed out", async () => {
+    getOwnedProject.mockRejectedValue(new NotSignedInError());
+    const response = await paste.POST(jsonRequest(body), params(PROJECT_ID));
+    expect(response.status).toBe(401);
+  });
+});
+
+// --- POST /api/projects/:id/knowledge/upload-url ------------------------------
+describe("POST /api/projects/:id/knowledge/upload-url", () => {
+  const body = { fileName: "Handbook.PDF", fileSize: 1_234 };
+
+  it("reserves an uploading source and returns a signed upload URL for its key", async () => {
+    const service = fakeClient(
+      () => ok(sourceRow({ type: "pdf", status: "uploading", title: "Handbook.PDF" })),
+      reserved(true),
+    );
+    clients.service = service.client;
+
+    const response = await uploadUrl.POST(jsonRequest(body), params(PROJECT_ID));
+    expect(response.status).toBe(201);
+    const json = (await response.json()) as {
+      source: { status: string; type: string };
+      upload: { signedUrl: string; path: string; token: string };
+    };
+    const args = service.rpcCalls[0]?.[1] as Record<string, unknown>;
+    expect(args).toMatchObject({ p_type: "pdf", p_title: "Handbook.PDF", p_max_sources: 3 });
+    expect(args.p_storage_key).toMatch(new RegExp(`^${PROJECT_ID}/[0-9a-f-]{36}\\.pdf$`));
+    expect(json.upload.path).toBe(args.p_storage_key);
+    expect(service.storage.signed).toEqual([`knowledge/${String(args.p_storage_key)}`]);
+    expect(json.source).toMatchObject({ status: "uploading", type: "pdf" });
+    expect(afterTasks).toHaveLength(0); // nothing is processed until finalize
+  });
+
+  it("refuses other extensions and sizes over 10 MB with 400, reserving nothing", async () => {
+    const service = fakeClient(() => ok(null), reserved(true));
+    clients.service = service.client;
+    for (const bad of [
+      { fileName: "photo.png", fileSize: 10 },
+      { fileName: "notes", fileSize: 10 },
+      { fileName: "big.pdf", fileSize: 10 * 1024 * 1024 + 1 },
+      { fileName: "empty.txt", fileSize: 0 },
+    ]) {
+      const response = await uploadUrl.POST(jsonRequest(bad), params(PROJECT_ID));
+      expect(response.status, bad.fileName).toBe(400);
+    }
+    expect(service.rpcCalls).toEqual([]);
+  });
+
+  it("answers 403 plan_limit at the limit, without a signed URL", async () => {
+    const service = fakeClient(() => ok(null), reserved(false));
+    clients.service = service.client;
+    const response = await uploadUrl.POST(jsonRequest(body), params(PROJECT_ID));
+    expect(response.status).toBe(403);
+    expect((await errorOf(response)).code).toBe("plan_limit");
+    expect(service.storage.signed).toEqual([]);
+  });
+
+  it("gives the slot back when the signed URL can't be created", async () => {
+    const service = fakeClient(() => ok(null), reserved(true));
+    service.storage.failSignedUrl = true;
+    clients.service = service.client;
+    const response = await uploadUrl.POST(jsonRequest(body), params(PROJECT_ID));
+    expect(response.status).toBe(500);
+    const deleted = service.queries.find((q) => q.kind === "delete");
+    expect(deleted?.eq).toEqual({ id: SOURCE_ID });
+  });
+
+  it("is a 404 for another owner's project", async () => {
+    getOwnedProject.mockResolvedValue(null);
+    const service = fakeClient(() => ok(null), reserved(true));
+    clients.service = service.client;
+    expect((await uploadUrl.POST(jsonRequest(body), params(PROJECT_ID))).status).toBe(404);
+    expect(service.rpcCalls).toEqual([]);
+  });
+
+  it("answers 401 when signed out", async () => {
+    getOwnedProject.mockRejectedValue(new NotSignedInError());
+    expect((await uploadUrl.POST(jsonRequest(body), params(PROJECT_ID))).status).toBe(401);
+  });
+});
+
+// --- POST /api/projects/:id/knowledge/finalize --------------------------------
+describe("POST /api/projects/:id/knowledge/finalize", () => {
+  const KEY = `${PROJECT_ID}/0d9b1f9e-5c1a-4b7e-8f2d-3a4b5c6d7e8f.pdf`;
+  const body = { sourceId: SOURCE_ID };
+
+  /** Service: the claim update returns `claimed`; other queries succeed. Owner: `existing`. */
+  function setup(claimed: unknown, existing: unknown = null) {
+    const service = fakeClient((q: Query) =>
+      q.table === "knowledge_sources" && q.kind === "update" ? ok(claimed) : ok(null),
+    );
+    const owner = fakeClient(() => ok(existing));
+    clients.service = service.client;
+    clients.owner = owner.client;
+    return { service, owner };
+  }
+
+  it("claims the source once with a conditional update, checks the PDF, and processes it", async () => {
+    const { service } = setup(sourceRow({ type: "pdf", storage_key: KEY }));
+    service.storage.files.set(KEY, pdfBytes);
+
+    const response = await finalize.POST(jsonRequest(body), params(PROJECT_ID));
+    expect(response.status).toBe(200);
+    expect(((await response.json()) as { source: { status: string } }).source.status).toBe(
+      "processing",
+    );
+    const claim = service.queries.find((q) => q.kind === "update");
+    expect(claim?.ops[0]).toEqual(["update", { status: "processing" }]);
+    expect(claim?.eq).toEqual({ id: SOURCE_ID, project_id: PROJECT_ID, status: "uploading" });
+    expect(afterTasks).toHaveLength(1);
+    await afterTasks[0]?.();
+    expect(processSource).toHaveBeenCalledWith(SOURCE_ID);
+  });
+
+  it("answers 409 when finalized twice", async () => {
+    setup(null, { id: SOURCE_ID });
+    const response = await finalize.POST(jsonRequest(body), params(PROJECT_ID));
+    expect(response.status).toBe(409);
+    expect((await errorOf(response)).code).toBe("conflict");
+    expect(afterTasks).toHaveLength(0);
+  });
+
+  it("is a 404 for a source that isn't in this owner's project", async () => {
+    setup(null, null);
+    expect((await finalize.POST(jsonRequest(body), params(PROJECT_ID))).status).toBe(404);
+  });
+
+  it("is a 404 for another owner's project, before any service-client call", async () => {
+    getOwnedProject.mockResolvedValue(null);
+    const { service } = setup(sourceRow());
+    expect((await finalize.POST(jsonRequest(body), params(PROJECT_ID))).status).toBe(404);
+    expect(service.queries).toEqual([]);
+  });
+
+  it("rejects a fake PDF (422 file_rejected), deleting the file and the source", async () => {
+    const { service } = setup(sourceRow({ type: "pdf", storage_key: KEY }));
+    service.storage.files.set(KEY, new TextEncoder().encode("<html>not a pdf</html>"));
+
+    const response = await finalize.POST(jsonRequest(body), params(PROJECT_ID));
+    expect(response.status).toBe(422);
+    expect(await errorOf(response)).toEqual({
+      code: "file_rejected",
+      message: "This file isn't a valid PDF.",
+    });
+    expect(service.storage.removed).toEqual([KEY]);
+    expect(service.storage.files.has(KEY)).toBe(false);
+    const deleted = service.queries.find((q) => q.kind === "delete");
+    expect(deleted?.eq).toEqual({ id: SOURCE_ID });
+    expect(afterTasks).toHaveLength(0);
+  });
+
+  it("rejects a file over 10 MB by its real size", async () => {
+    const { service } = setup(sourceRow({ type: "txt", storage_key: KEY }));
+    service.storage.files.set(KEY, new Uint8Array(10 * 1024 * 1024 + 1));
+    const response = await finalize.POST(jsonRequest(body), params(PROJECT_ID));
+    expect(response.status).toBe(422);
+    expect((await errorOf(response)).message).toBe("The file is larger than 10 MB.");
+    expect(service.storage.removed).toEqual([KEY]);
+  });
+
+  it("rejects when the file was never uploaded", async () => {
+    const { service } = setup(sourceRow({ type: "md", storage_key: KEY }));
+    const response = await finalize.POST(jsonRequest(body), params(PROJECT_ID));
+    expect(response.status).toBe(422);
+    expect(service.queries.some((q) => q.kind === "delete")).toBe(true);
+  });
+
+  it("accepts md and txt without a byte check", async () => {
+    const { service } = setup(sourceRow({ type: "md", storage_key: KEY }));
+    service.storage.files.set(KEY, new TextEncoder().encode("# FAQ"));
+    expect((await finalize.POST(jsonRequest(body), params(PROJECT_ID))).status).toBe(200);
+  });
+
+  it("validates the body", async () => {
+    setup(null);
+    expect((await finalize.POST(jsonRequest({ sourceId: "x" }), params(PROJECT_ID))).status).toBe(
+      400,
+    );
+  });
+
+  it("answers 401 when signed out", async () => {
+    getOwnedProject.mockRejectedValue(new NotSignedInError());
+    expect((await finalize.POST(jsonRequest(body), params(PROJECT_ID))).status).toBe(401);
+  });
+});
+
+// --- DELETE /api/knowledge/:id ------------------------------------------------
+describe("DELETE /api/knowledge/:id", () => {
+  const KEY = `${PROJECT_ID}/f.pdf`;
+  const del = () => new Request("http://localhost/api/knowledge/x", { method: "DELETE" });
+
+  it("deletes the owner's source and its file (chunks cascade)", async () => {
+    const owner = fakeClient(() => ok({ id: SOURCE_ID, storage_key: KEY }));
+    const service = fakeClient(() => ok(null));
+    clients.owner = owner.client;
+    clients.service = service.client;
+
+    const response = await remove.DELETE(del(), params(SOURCE_ID));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ id: SOURCE_ID });
+    expect(owner.queries[0]).toMatchObject({ table: "knowledge_sources", kind: "select" });
+    expect(service.storage.removed).toEqual([KEY]);
+    expect(service.queries.find((q) => q.kind === "delete")?.eq).toEqual({ id: SOURCE_ID });
+  });
+
+  it("deletes pasted text without touching Storage", async () => {
+    clients.owner = fakeClient(() => ok({ id: SOURCE_ID, storage_key: null })).client;
+    const service = fakeClient(() => ok(null));
+    clients.service = service.client;
+    expect((await remove.DELETE(del(), params(SOURCE_ID))).status).toBe(200);
+    expect(service.storage.removed).toEqual([]);
+  });
+
+  it("is a 404 for another owner's source, with no service-client call", async () => {
+    clients.owner = fakeClient(() => ok(null)).client; // RLS hides it
+    const service = fakeClient(() => ok(null));
+    clients.service = service.client;
+    const response = await remove.DELETE(del(), params(SOURCE_ID));
+    expect(response.status).toBe(404);
+    expect(service.queries).toEqual([]);
+    expect(service.storage.removed).toEqual([]);
+  });
+
+  it("validates the id and answers 401 when signed out", async () => {
+    expect((await remove.DELETE(del(), params("nope"))).status).toBe(400);
+    clients.ownerError = new NotSignedInError();
+    expect((await remove.DELETE(del(), params(SOURCE_ID))).status).toBe(401);
+  });
+});

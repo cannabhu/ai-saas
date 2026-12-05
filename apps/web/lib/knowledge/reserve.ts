@@ -10,7 +10,7 @@ export type Reservation = { accepted: true; sourceId: string } | { accepted: fal
  * after the route has checked ownership). The limit comes from PLAN_LIMITS for the
  * plan the server read; the function counts and inserts under a lock.
  *
- * Files of reservations not finalized within 2 hours come back as reclaimed keys;
+ * Uploads not finalized within 2 hours are reclaimed and their keys come back;
  * they are deleted from Storage here (a failure is logged, never fatal).
  */
 export async function reserveSource(

@@ -8,6 +8,7 @@ import {
   SIGN_IN_PATH,
   SIGN_UP_PATH,
 } from "../lib/auth/routes";
+import { PostHogIdentify, PostHogReplay } from "../components/analytics";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -25,7 +26,11 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
       afterSignOutUrl={AFTER_SIGN_OUT_PATH}
     >
       <html lang="en">
-        <body className="min-h-screen antialiased">{children}</body>
+        <body className="min-h-screen antialiased">
+          {children}
+          <PostHogIdentify />
+          <PostHogReplay />
+        </body>
       </html>
     </ClerkProvider>
   );

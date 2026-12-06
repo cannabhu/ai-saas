@@ -28,10 +28,10 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: "conversations",
     built: true,
   },
-  { label: "Customize", scope: "project", section: "customize", icon: "customize", built: false },
+  { label: "Customize", scope: "project", section: "customize", icon: "customize", built: true },
   { label: "Install", scope: "project", section: "install", icon: "install", built: true },
   { label: "Usage", scope: "account", href: "/dashboard/usage", icon: "usage", built: true },
-  { label: "Billing", scope: "account", icon: "billing", built: false },
+  { label: "Billing", scope: "account", href: "/dashboard/billing", icon: "billing", built: true },
 ];
 
 /** The item's link for the current page, or undefined if it isn't built. */

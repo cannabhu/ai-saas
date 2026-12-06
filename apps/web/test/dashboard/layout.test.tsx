@@ -79,7 +79,7 @@ describe("dashboard layout", () => {
     expect(items).toEqual(LABELS);
   });
 
-  it("links Projects, Knowledge, Conversations, Install and Usage; with no project selected per-project links go to /dashboard", async () => {
+  it("links every section; with no project selected per-project links go to /dashboard", async () => {
     await renderLayout();
     const nav = screen.getByRole("navigation", { name: "Dashboard" });
     const links = within(nav).getAllByRole("link");
@@ -87,8 +87,10 @@ describe("dashboard layout", () => {
       ["Projects", "/dashboard"],
       ["Knowledge", "/dashboard"],
       ["Conversations", "/dashboard"],
+      ["Customize", "/dashboard"],
       ["Install", "/dashboard"],
       ["Usage", "/dashboard/usage"],
+      ["Billing", "/dashboard/billing"],
     ]);
     expect(links[0]?.getAttribute("aria-current")).toBe("page");
     expect(links[1]?.getAttribute("aria-current")).toBeNull();
@@ -109,15 +111,18 @@ describe("dashboard layout", () => {
     ).toBeNull();
   });
 
-  it("marks sections that aren't built yet disabled with a Soon tag", async () => {
+  it("links Customize to the current project and Billing to its page, with no Soon tag left", async () => {
+    pathname.value = `/dashboard/projects/${PROJECT_ID}/customize`;
     await renderLayout();
     const nav = screen.getByRole("navigation", { name: "Dashboard" });
-    for (const label of ["Customize", "Billing"]) {
-      const item = within(nav).getByText(label).closest("li");
-      expect(item?.querySelector("a"), label).toBeNull();
-      expect(item?.querySelector('[aria-disabled="true"]'), label).not.toBeNull();
-      expect(item?.textContent, label).toContain("Soon");
-    }
+    const customize = within(nav).getByRole("link", { name: "Customize" });
+    expect(customize.getAttribute("href")).toBe(`/dashboard/projects/${PROJECT_ID}/customize`);
+    expect(customize.getAttribute("aria-current")).toBe("page");
+    expect(within(nav).getByRole("link", { name: "Billing" }).getAttribute("href")).toBe(
+      "/dashboard/billing",
+    );
+    expect(nav.textContent).not.toContain("Soon");
+    expect(nav.querySelector('[aria-disabled="true"]')).toBeNull();
   });
 
   it("shows the project switcher in the header", async () => {

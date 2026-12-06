@@ -60,10 +60,21 @@ describe("navHref", () => {
     expect(navHref(item("Install"), "/dashboard")).toBe("/dashboard");
   });
 
-  it("has no link for sections not built yet", () => {
-    for (const label of ["Customize", "Billing"]) {
-      expect(navHref(item(label), projectHref(A)), label).toBeUndefined();
-    }
+  it("links Customize to the current project's customize page", () => {
+    expect(navHref(item("Customize"), projectHref(A, "install"))).toBe(
+      `/dashboard/projects/${A}/customize`,
+    );
+    expect(navHref(item("Customize"), "/dashboard")).toBe("/dashboard");
+  });
+
+  it("links Billing to /dashboard/billing everywhere", () => {
+    expect(navHref(item("Billing"), projectHref(A, "install"))).toBe("/dashboard/billing");
+    expect(navHref(item("Billing"), "/dashboard")).toBe("/dashboard/billing");
+  });
+
+  it("has no link for a section not built yet", () => {
+    const unbuilt: NavItem = { ...item("Customize"), built: false };
+    expect(navHref(unbuilt, projectHref(A))).toBeUndefined();
   });
 
   it("links Usage to /dashboard/usage everywhere", () => {
@@ -93,6 +104,17 @@ describe("isActive", () => {
     expect(isActive(item("Conversations"), `/dashboard/projects/${A}/conversations`)).toBe(true);
     expect(isActive(item("Conversations"), `/dashboard/projects/${A}/conversations/c1`)).toBe(true);
     expect(isActive(item("Conversations"), `/dashboard/projects/${A}`)).toBe(false);
+  });
+
+  it("marks Customize on its section of the current project only", () => {
+    expect(isActive(item("Customize"), `/dashboard/projects/${A}/customize`)).toBe(true);
+    expect(isActive(item("Customize"), `/dashboard/projects/${A}/install`)).toBe(false);
+  });
+
+  it("marks Billing on /dashboard/billing only", () => {
+    expect(isActive(item("Billing"), "/dashboard/billing")).toBe(true);
+    expect(isActive(item("Billing"), "/dashboard")).toBe(false);
+    expect(isActive(item("Projects"), "/dashboard/billing")).toBe(false);
   });
 
   it("marks Usage on /dashboard/usage only", () => {

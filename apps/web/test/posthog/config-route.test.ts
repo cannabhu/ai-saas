@@ -54,3 +54,29 @@ describe("readPostHogConfig", () => {
     expect(readPostHogConfig(env)).toBeNull();
   });
 });
+
+describe("readPostHogConfig warnings", () => {
+  it("is quiet when neither is set, and warns once, by name, when half-set or invalid", async () => {
+    const { resetPostHogConfigWarningsForTests } = await import("../../lib/posthog/config");
+    resetPostHogConfigWarningsForTests();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    readPostHogConfig({});
+    expect(warn).not.toHaveBeenCalled();
+
+    readPostHogConfig({ NEXT_PUBLIC_POSTHOG_KEY: "phc_secretish" });
+    readPostHogConfig({ NEXT_PUBLIC_POSTHOG_KEY: "phc_secretish" });
+    readPostHogConfig({ NEXT_PUBLIC_POSTHOG_HOST: "https://eu.i.posthog.com" });
+    readPostHogConfig({
+      NEXT_PUBLIC_POSTHOG_KEY: "phc_secretish",
+      NEXT_PUBLIC_POSTHOG_HOST: "eu.i.posthog.com",
+    });
+    const messages = warn.mock.calls.map(([m]) => String(m));
+    expect(messages).toEqual([
+      "PostHog is off: NEXT_PUBLIC_POSTHOG_KEY is set but NEXT_PUBLIC_POSTHOG_HOST is missing.",
+      "PostHog is off: NEXT_PUBLIC_POSTHOG_HOST is set but NEXT_PUBLIC_POSTHOG_KEY is missing.",
+      "PostHog is off: NEXT_PUBLIC_POSTHOG_HOST must be a full http(s) URL, e.g. https://eu.i.posthog.com.",
+    ]);
+    expect(messages.join(" ")).not.toContain("phc_secretish");
+    warn.mockRestore();
+  });
+});

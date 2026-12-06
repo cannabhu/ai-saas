@@ -1,2 +1,2 @@
 export { readPostHogConfig } from "./config";
-export type { GetPostHogConfigResponse, PostHogPublicConfig } from "./config";
+export type { PostHogPublicConfig } from "./config";

@@ -1,12 +1,7 @@
-/** PostHog's public project key and ingestion host for this environment. */
-export type PostHogPublicConfig = { key: string; host: string };
+import type { GetPostHogConfigResponse } from "@askwell/shared";
 
-/**
- * GET /api/posthog-config response. `config` is null when this environment has
- * no PostHog project: the client then never loads PostHog.
- * TODO(lead): move to packages/shared if approved (contract change).
- */
-export type GetPostHogConfigResponse = { config: PostHogPublicConfig | null };
+/** PostHog's public project key and ingestion host for this environment. */
+export type PostHogPublicConfig = NonNullable<GetPostHogConfigResponse["config"]>;
 
 const KEY_VAR = "NEXT_PUBLIC_POSTHOG_KEY";
 const HOST_VAR = "NEXT_PUBLIC_POSTHOG_HOST";

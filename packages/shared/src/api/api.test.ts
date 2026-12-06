@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import type { z } from "zod";
+import type { GetPostHogConfigResponse } from "./index";
 import {
   MAX_KNOWLEDGE_FILE_BYTES,
   MAX_MESSAGE_LENGTH,
@@ -122,5 +123,15 @@ describe("trimming", () => {
   it("trims the chat message before checking length", () => {
     const parsed = widgetChatInputSchema.parse({ key: KEY, visitorId: VISITOR, message: "  hi  " });
     expect(parsed.message).toBe("hi");
+  });
+});
+
+describe("GetPostHogConfigResponse", () => {
+  it("is the key and host, or null when PostHog isn't set up", () => {
+    expectTypeOf<GetPostHogConfigResponse>().toEqualTypeOf<{
+      config: { key: string; host: string } | null;
+    }>();
+    const off: GetPostHogConfigResponse = { config: null };
+    expect(off.config).toBeNull();
   });
 });

@@ -1,4 +1,5 @@
-import { readPostHogConfig, type GetPostHogConfigResponse } from "../../../lib/posthog";
+import type { GetPostHogConfigResponse } from "@askwell/shared";
+import { readPostHogConfig } from "../../../lib/posthog";
 
 // Read on every request, never at build time: a preview and production use
 // different PostHog projects, and the client inits only from this response.

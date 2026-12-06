@@ -1,6 +1,6 @@
 # Phase 4 sign-off
 
-**Result: 2 of 4 checks passed. Checks 3 and 4 are waiting on the product owner.** Checks 1 and 2 passed on a Vercel preview built from `main` at `04efc4c` (the latest main, with P4C-T06 merged). Checks 3 and 4 need the PostHog UI. The app's data is in a US PostHog project, and my PostHog access only reaches a different (EU) project, so the product owner is confirming those two. No check failed. One bug outside the four checks was filed with the lead (see Notes).
+**Result: 2 of 4 checks passed. Checks 3 and 4 are waiting on the product owner.** Checks 1 and 2 passed on a Vercel preview built from `main` at `04efc4c` (the latest main, with P4C-T06 merged). Checks 3 and 4 need the PostHog UI. The app's data is in a US PostHog project, and my PostHog access only reaches a different (EU) project, so the product owner is confirming those two. No check failed. One bug outside the four checks was filed as **P4C-T08** (see Notes). This sign-off waits for T08, then re-runs the iframe check.
 
 Checked on 2026-12-06 with headless Chromium. Preview: `https://ai-saas-git-p4c-t07-phase-4-signoff-nuellitys-projects.vercel.app`.
 
@@ -64,11 +64,11 @@ Screenshots are on the side branch `pr-assets/p4c-t07`, which isn't for merge. T
 
 ## Notes
 
-- **Bug filed: the widget iframe runs Clerk.** `/embed` goes through Clerk's middleware and the root layout's `ClerkProvider`. So on a visitor's site the iframe redirects through Clerk's handshake, loads Clerk's script and calls Clerk's API. None of that is needed, since the widget has no sign-in. It costs about 2 seconds of redirects in dev, and every visitor's browser contacts Clerk. This isn't one of the four checks, and it's outside this task's files. Sent to the lead.
+- **Bug filed: the widget iframe runs Clerk.** `/embed` goes through Clerk's middleware and the root layout's `ClerkProvider`. So on a visitor's site the iframe redirects through Clerk's handshake, loads Clerk's script and calls Clerk's API. None of that is needed, since the widget has no sign-in. It costs about 2 seconds of redirects in dev, and every visitor's browser contacts Clerk. This isn't one of the four checks, and it's outside this task's files. Filed as **P4C-T08** (Dwight): `/embed` comes out of the proxy matcher, and `ClerkProvider` moves into the dashboard and sign-in/up layouts. After T08 merges, I'll re-check that the iframe makes no Clerk requests and no 307 redirects, and try the sign-out repro once more. Results will be added here.
 - **The owner was signed out once, unexplained.** In 2 of my first runs, the owner's tab was sent to sign-in about 45 seconds after sign-up, right after the widget sent a message in the same browser. The final run and 3 targeted tries didn't reproduce it, so I can't call it a product bug. It may be linked to the bug above. I mentioned it to the lead with the details. It didn't affect any check: all four were measured in the final run.
-- **PostHog access.** My PostHog tool only sees an EU project, and the app's data is in the US project. So the lead or the product owner creates the funnel and confirms checks 3 and 4.
+- **PostHog access.** My PostHog tool only sees an EU project, and the app's data is in the US project. So the lead or the product owner creates the funnel and confirms checks 3 and 4. The product owner is restarting me with US access, so I can do both myself.
 - **Protected previews.** As in Phase 3, the test browser added the Vercel bypass header to the widget's two public requests only. The secret isn't in any code, snippet or report.
-- **Not in this build.** PR #38 adds a 3-second limit on server analytics sends. It was still open, so it wasn't part of this build. It doesn't change what any check shows.
+- **Not in this build.** PR #38 (a 3-second limit on server analytics sends) merged after this run. It doesn't change what any check shows. The re-run after T08 will include it.
 
 ## Cleanup
 

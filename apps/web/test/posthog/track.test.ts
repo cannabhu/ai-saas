@@ -13,7 +13,7 @@ vi.mock("next/server", () => ({
 }));
 vi.mock("../../lib/posthog/server", () => ({ captureServerEvent }));
 
-const { trackServerEvent } = await import("../../lib/posthog/track");
+const { trackServerEvent, TRACK_TIMEOUT_MS } = await import("../../lib/posthog/track");
 
 let log: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
@@ -55,6 +55,24 @@ describe("trackServerEvent", () => {
       "message_blocked",
       "signed_up",
     ]);
+  });
+
+  it("gives up on a hung send after the timeout, and logs it", async () => {
+    vi.useFakeTimers();
+    try {
+      captureServerEvent.mockImplementationOnce(() => new Promise(() => {}));
+      trackServerEvent("signed_up", () => ({ distinctId: "user_1", properties: {} }));
+      const done = afterTasks[0]?.();
+      await vi.advanceTimersByTimeAsync(TRACK_TIMEOUT_MS);
+      await expect(done).resolves.toBeUndefined();
+      expect(log).toHaveBeenCalledWith(
+        "PostHog: event failed",
+        "signed_up",
+        expect.stringContaining("timed out"),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("outside a request scope it sends in the background instead of throwing", async () => {

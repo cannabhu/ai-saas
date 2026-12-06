@@ -13,7 +13,7 @@ export class ChatDataError extends Error {
 
 type Db = ReturnType<typeof createServiceClient>;
 
-export type ChatProject = { id: string; plan: Plan; monthlyLimit: number };
+export type ChatProject = { id: string; ownerId: string; plan: Plan; monthlyLimit: number };
 
 /**
  * The project for a public key, with its owner's plan read from the database
@@ -22,7 +22,7 @@ export type ChatProject = { id: string; plan: Plan; monthlyLimit: number };
 export async function findProjectByKey(db: Db, key: string): Promise<ChatProject | null> {
   const { data, error } = await db
     .from("projects")
-    .select("id, accounts(plan)")
+    .select("id, owner_id, accounts(plan)")
     .eq("public_key", key)
     .maybeSingle();
   if (error) throw new ChatDataError("Could not read the project.", { cause: error });
@@ -33,6 +33,7 @@ export async function findProjectByKey(db: Db, key: string): Promise<ChatProject
   }
   return {
     id: data.id,
+    ownerId: data.owner_id,
     plan: plan as Plan,
     monthlyLimit: PLAN_LIMITS[plan as Plan].messagesPerMonth,
   };
@@ -122,4 +123,15 @@ export async function saveChatTurn(
     throw new ChatDataError("Could not save the chat turn.", { cause: error });
   }
   return data;
+}
+
+/** How many widget conversations this owner has, across all their projects. */
+export async function countOwnerConversations(db: Db, ownerId: string): Promise<number> {
+  const { count, error } = await db
+    .from("conversations")
+    .select("id, projects!inner(owner_id)", { count: "exact", head: true })
+    .eq("projects.owner_id", ownerId);
+  if (error)
+    throw new ChatDataError("Could not count the owner's conversations.", { cause: error });
+  return count ?? 0;
 }

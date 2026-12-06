@@ -1,3 +1,4 @@
+import { auth } from "@clerk/nextjs/server";
 import { after } from "next/server";
 import {
   MAX_KNOWLEDGE_FILE_BYTES,
@@ -6,6 +7,8 @@ import {
 } from "@askwell/shared";
 import type { FinalizeKnowledgeResponse } from "@askwell/shared";
 import { KNOWLEDGE_BUCKET, processSource } from "../../../../../../lib/knowledge/process-source";
+import { PRODUCT_EVENTS } from "../../../../../../lib/posthog/events";
+import { trackServerEvent } from "../../../../../../lib/posthog/track";
 import { removeFilesOrThrow } from "../../../../../../lib/knowledge/reserve";
 import { SOURCE_COLUMNS, toKnowledgeSource } from "../../../../../../lib/knowledge/source";
 import { getOwnedProject } from "../../../../../../lib/projects/get-owned-project";
@@ -149,6 +152,14 @@ export async function POST(request: Request, context: Context): Promise<Response
 
     after(() => processSource(sourceId));
     const body: FinalizeKnowledgeResponse = { source: toKnowledgeSource(claimed) };
+    // getOwnedProject already required a signed-in owner; auth() only reads the session.
+    const { userId } = await auth();
+    if (userId) {
+      trackServerEvent(PRODUCT_EVENTS.knowledgeAdded, () => ({
+        distinctId: userId,
+        properties: { projectId: project.id, type: body.source.type },
+      }));
+    }
     return Response.json(body);
   } catch (error) {
     return unexpectedError(error, "POST /api/projects/:id/knowledge/finalize");

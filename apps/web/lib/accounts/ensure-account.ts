@@ -1,6 +1,8 @@
 import "server-only";
 import { auth } from "@clerk/nextjs/server";
 import { PLANS, type Plan } from "@askwell/shared";
+import { PRODUCT_EVENTS } from "../posthog/events";
+import { trackServerEvent } from "../posthog/track";
 import { createOwnerClient, createServiceClient, NotSignedInError } from "../supabase";
 
 export interface Account {
@@ -37,6 +39,9 @@ function toAccount(row: AccountRow): Account {
  *   with `on conflict do nothing`: two tabs at once can't fail or duplicate,
  *   and an existing row's plan is never touched.
  *
+ * Sends `signed_up` only when this call's insert created the row: a later
+ * load, or a second tab that lost the race, inserts nothing and sends nothing.
+ *
  * Throws `NotSignedInError` when signed out (before any database call) and
  * `AccountError` when a read or the insert fails.
  */
@@ -58,13 +63,18 @@ export async function ensureAccount(): Promise<Account> {
   const existing = await readOwn();
   if (existing) return toAccount(existing);
 
-  const { error: insertError } = await createServiceClient()
+  // With ignoreDuplicates, `select` returns only rows this call inserted.
+  const { data: inserted, error: insertError } = await createServiceClient()
     .from("accounts")
     .upsert(
       { clerk_user_id: userId, plan: "free" },
       { onConflict: "clerk_user_id", ignoreDuplicates: true },
-    );
+    )
+    .select("clerk_user_id");
   if (insertError) throw new AccountError("Could not create the account.", { cause: insertError });
+  if (inserted && inserted.length > 0) {
+    trackServerEvent(PRODUCT_EVENTS.signedUp, () => ({ distinctId: userId, properties: {} }));
+  }
 
   const created = await readOwn();
   if (!created) throw new AccountError("The account was not readable after it was created.");

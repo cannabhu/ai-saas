@@ -2,12 +2,15 @@ import "server-only";
 import { widgetChatInputSchema, type ErrorCode, type WidgetChatResponse } from "@askwell/shared";
 import { protectChat } from "../arcjet";
 import { embedText } from "../openai";
+import { PRODUCT_EVENTS } from "../posthog/events";
+import { trackServerEvent } from "../posthog/track";
 import { createServiceClient } from "../supabase";
 import { answer } from "./answer";
 import { estimateCostUsd } from "./cost";
 import {
   consumeMessage,
   conversationBelongs,
+  countOwnerConversations,
   findProjectByKey,
   matchChunks,
   readHistory,
@@ -73,7 +76,15 @@ export async function handleChat(req: Request, raw: unknown): Promise<ChatOutcom
     reply: result.reply,
   });
 
-  // 7. Track.
+  // 7. Track. first_chat: the owner's first conversation ever, across all their
+  // projects. Counted after the response; a rare duplicate under a race is accepted.
+  if (!conversationId) {
+    trackServerEvent(PRODUCT_EVENTS.firstChat, async () =>
+      (await countOwnerConversations(db, project.ownerId)) === 1
+        ? { distinctId: project.ownerId, properties: { projectId: project.id } }
+        : null,
+    );
+  }
   const trace = {
     model: result.model,
     inputTokens: result.inputTokens,

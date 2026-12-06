@@ -7,7 +7,7 @@ const events: string[] = [];
 
 type Filters = Record<string, unknown>;
 type Tables = {
-  projects: { id: string; public_key: string; accounts: { plan: string } }[];
+  projects: { id: string; owner_id: string; public_key: string; accounts: { plan: string } }[];
   conversations: { id: string; project_id: string; visitor_id: string }[];
   messages: { conversation_id: string; role: string; body: string; created_at: string }[];
 };
@@ -23,7 +23,12 @@ const db = {
     let order: { ascending: boolean } | undefined;
     const rows = () => {
       let r = (tables[table] as Record<string, unknown>[]).filter((row) =>
-        Object.entries(filters).every(([k, v]) => row[k] === v),
+        Object.entries(filters).every(([k, v]) =>
+          // "projects.owner_id": an inner join from conversations to their project.
+          k === "projects.owner_id"
+            ? tables.projects.some((p) => p.id === row.project_id && p.owner_id === v)
+            : row[k] === v,
+        ),
       );
       if (order) {
         const sign = order.ascending ? 1 : -1;
@@ -31,8 +36,14 @@ const db = {
       }
       return r;
     };
-    const q = {
-      select: () => q,
+    const q: Record<string, unknown> = {
+      select: (_columns: string, options?: { count?: string; head?: boolean }) => {
+        // A head count resolves the query itself: { count }.
+        if (options?.head)
+          q.then = (resolve: (v: unknown) => void) =>
+            resolve({ count: rows().length, error: null });
+        return q;
+      },
       eq: (k: string, v: unknown) => ((filters[k] = v), q),
       order: (_c: string, o: { ascending: boolean }) => ((order = o), q),
       limit: async (n: number) => ((historyLimit = n), { data: rows().slice(0, n), error: null }),
@@ -66,6 +77,8 @@ const create = vi.fn<(body: ChatBody) => Promise<unknown>>(async () => {
 });
 
 vi.mock("server-only", () => ({}));
+const trackServerEvent = vi.fn();
+vi.mock("../../../../lib/posthog/track", () => ({ trackServerEvent }));
 vi.mock("../../../../lib/arcjet", () => ({
   protectChat: async (...a: [Request, { key: string; message: string }]) => {
     events.push("arcjet");
@@ -88,6 +101,7 @@ const KEY = `pk_${"a".repeat(64)}`;
 const OTHER_KEY = `pk_${"b".repeat(64)}`;
 const P1 = "11111111-1111-4111-8111-111111111111";
 const P2 = "22222222-2222-4222-8222-222222222222";
+const OWNER = "user_owner";
 const CONV = "33333333-3333-4333-8333-333333333333";
 const OTHER_CONV = "44444444-4444-4444-8444-444444444444";
 const NEW_CONV = "55555555-5555-4555-8555-555555555555";
@@ -123,8 +137,8 @@ beforeEach(() => {
   events.length = 0;
   historyLimit = undefined;
   tables.projects = [
-    { id: P1, public_key: KEY, accounts: { plan: "free" } },
-    { id: P2, public_key: OTHER_KEY, accounts: { plan: "pro" } },
+    { id: P1, owner_id: OWNER, public_key: KEY, accounts: { plan: "free" } },
+    { id: P2, owner_id: OWNER, public_key: OTHER_KEY, accounts: { plan: "pro" } },
   ];
   tables.conversations = [
     { id: CONV, project_id: P1, visitor_id: VISITOR },
@@ -220,6 +234,59 @@ describe("POST /api/widget/chat: happy path", () => {
   it("trims the message (shared schema)", async () => {
     await post({ key: KEY, visitorId: VISITOR, message: "   hi   " });
     expect(embedText).toHaveBeenCalledWith("hi");
+  });
+});
+
+describe("first_chat", () => {
+  type Resolve = () => Promise<unknown>;
+  const firstChatCalls = () => trackServerEvent.mock.calls.filter(([e]) => e === "first_chat");
+
+  it("a new conversation sends first_chat once, as the project's owner, when it's their only one", async () => {
+    await ask();
+    expect(firstChatCalls()).toHaveLength(1);
+    // After the save, the owner has exactly this one conversation across all projects.
+    tables.conversations = [{ id: NEW_CONV, project_id: P1, visitor_id: VISITOR }];
+    const payload = await (firstChatCalls()[0]?.[1] as Resolve)();
+    expect(payload).toEqual({ distinctId: OWNER, properties: { projectId: P1 } });
+    expect(JSON.stringify(payload)).not.toContain("Canada");
+  });
+
+  it("counts across all the owner's projects: a conversation elsewhere means it isn't the first", async () => {
+    await ask();
+    tables.conversations = [
+      { id: NEW_CONV, project_id: P1, visitor_id: VISITOR },
+      { id: OTHER_CONV, project_id: P2, visitor_id: "v_other" },
+    ];
+    expect(await (firstChatCalls()[0]?.[1] as Resolve)()).toBeNull();
+  });
+
+  it("another owner's conversations don't count", async () => {
+    tables.projects.push({
+      id: "p3",
+      owner_id: "user_other",
+      public_key: "pk_x",
+      accounts: { plan: "free" },
+    });
+    await ask();
+    tables.conversations = [
+      { id: NEW_CONV, project_id: P1, visitor_id: VISITOR },
+      { id: "c_other", project_id: "p3", visitor_id: VISITOR },
+    ];
+    expect(await (firstChatCalls()[0]?.[1] as Resolve)()).toEqual({
+      distinctId: OWNER,
+      properties: { projectId: P1 },
+    });
+  });
+
+  it("a message in an existing conversation sends no first_chat", async () => {
+    await ask({ conversationId: CONV });
+    expect(firstChatCalls()).toHaveLength(0);
+  });
+
+  it("a refused message sends no first_chat", async () => {
+    protectChat.mockResolvedValueOnce({ allowed: false, reason: "rate_limit" });
+    await ask();
+    expect(trackServerEvent).not.toHaveBeenCalled();
   });
 });
 

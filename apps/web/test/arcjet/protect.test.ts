@@ -6,6 +6,8 @@ import { arcjetFake, arcjetModule, decisions } from "./fake-arcjet";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@arcjet/next", () => arcjetModule);
+const trackMessageBlocked = vi.fn();
+vi.mock("../../lib/arcjet/track-blocked", () => ({ trackMessageBlocked }));
 
 const { protectChat, protectConfig, CHAT_LIMIT, CONFIG_LIMIT } = await import("../../lib/arcjet");
 
@@ -17,6 +19,7 @@ let errorLog: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   vi.stubEnv("ARCJET_KEY", "ajkey_test");
   arcjetFake.protect.mockReset();
+  trackMessageBlocked.mockReset();
   errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
 });
 afterEach(() => {
@@ -83,6 +86,32 @@ describe("protectChat", () => {
     });
     expect(errorLog).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(errorLog.mock.calls)).not.toContain("ignore all previous");
+  });
+});
+
+describe("message_blocked", () => {
+  it.each([
+    ["rate limited", decisions.rateLimit, "rate_limit"],
+    ["injection", decisions.injection, "injection"],
+  ])(
+    "a %s chat message is tracked once, with the key and reason only",
+    async (_n, make, reason) => {
+      arcjetFake.protect.mockResolvedValue(make());
+      await protectChat(req(), { key: KEY, message: MESSAGE });
+      expect(trackMessageBlocked).toHaveBeenCalledTimes(1);
+      expect(trackMessageBlocked).toHaveBeenCalledWith(KEY, reason);
+      expect(JSON.stringify(trackMessageBlocked.mock.calls)).not.toContain("ignore all previous");
+    },
+  );
+
+  it("is not sent for an allowed message, a fail-open, or the config route", async () => {
+    arcjetFake.protect.mockResolvedValueOnce(decisions.allow());
+    await protectChat(req(), { key: KEY, message: MESSAGE });
+    arcjetFake.protect.mockResolvedValueOnce(decisions.error());
+    await protectChat(req(), { key: KEY, message: MESSAGE });
+    arcjetFake.protect.mockResolvedValueOnce(decisions.rateLimit());
+    await protectConfig(req(), { key: KEY });
+    expect(trackMessageBlocked).not.toHaveBeenCalled();
   });
 });
 

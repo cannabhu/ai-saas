@@ -5,8 +5,19 @@ import { Button } from "../ui/button";
 
 type CopyState = "idle" | "copied" | "failed";
 
-/** Copies `text` exactly to the clipboard, with "Copied" feedback for 2 seconds. */
-export function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
+/**
+ * Copies `text` exactly to the clipboard, with "Copied" feedback for 2 seconds.
+ * `onCopied` runs after a successful copy only.
+ */
+export function CopyButton({
+  text,
+  label = "Copy",
+  onCopied,
+}: {
+  text: string;
+  label?: string;
+  onCopied?: () => void;
+}) {
   const [state, setState] = useState<CopyState>("idle");
 
   useEffect(() => {
@@ -19,6 +30,7 @@ export function CopyButton({ text, label = "Copy" }: { text: string; label?: str
     try {
       await navigator.clipboard.writeText(text);
       setState("copied");
+      onCopied?.();
     } catch {
       setState("failed");
     }

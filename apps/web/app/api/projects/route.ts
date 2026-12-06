@@ -1,6 +1,8 @@
 import { PLAN_LIMITS, createProjectInputSchema } from "@askwell/shared";
 import type { CreateProjectResponse, ListProjectsResponse } from "@askwell/shared";
 import { ensureAccount } from "../../../lib/accounts/ensure-account";
+import { PRODUCT_EVENTS } from "../../../lib/posthog/events";
+import { trackServerEvent } from "../../../lib/posthog/track";
 import { errorResponse, parseWith, readJson, unexpectedError } from "../../../lib/projects/http";
 import { PROJECT_COLUMNS, toProject } from "../../../lib/projects/project";
 import { createOwnerClient, createServiceClient } from "../../../lib/supabase";
@@ -51,6 +53,10 @@ export async function POST(request: Request): Promise<Response> {
     if (error) throw error;
 
     const body: CreateProjectResponse = { project: toProject(data) };
+    trackServerEvent(PRODUCT_EVENTS.projectCreated, () => ({
+      distinctId: account.clerkUserId,
+      properties: { projectId: body.project.id },
+    }));
     return Response.json(body, { status: 201 });
   } catch (error) {
     return unexpectedError(error, "POST /api/projects");

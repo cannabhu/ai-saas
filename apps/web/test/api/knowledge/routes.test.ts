@@ -17,6 +17,8 @@ const afterTasks = vi.hoisted(() => [] as (() => unknown)[]);
 const getOwnedProject = vi.hoisted(() => vi.fn());
 const ensureAccount = vi.hoisted(() => vi.fn());
 const processSource = vi.hoisted(() => vi.fn());
+const trackServerEvent = vi.hoisted(() => vi.fn());
+const clerkAuth = vi.hoisted(() => vi.fn(async () => ({ userId: "user_a" as string | null })));
 const clients = vi.hoisted(() => ({
   service: null as unknown,
   owner: null as unknown,
@@ -25,6 +27,8 @@ const clients = vi.hoisted(() => ({
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/server", () => ({ after: (task: () => unknown) => afterTasks.push(task) }));
+vi.mock("../../../lib/posthog/track", () => ({ trackServerEvent }));
+vi.mock("@clerk/nextjs/server", () => ({ auth: clerkAuth }));
 vi.mock("../../../lib/projects/get-owned-project", () => ({
   getOwnedProject,
   ProjectReadError: class extends Error {},
@@ -70,6 +74,7 @@ async function errorOf(response: Response) {
 beforeEach(() => {
   afterTasks.length = 0;
   processSource.mockReset();
+  trackServerEvent.mockReset();
   getOwnedProject.mockReset();
   getOwnedProject.mockResolvedValue(PROJECT);
   ensureAccount.mockReset();
@@ -115,6 +120,26 @@ describe("POST /api/projects/:id/knowledge", () => {
     expect(afterTasks).toHaveLength(1);
     await afterTasks[0]?.();
     expect(processSource).toHaveBeenCalledWith(SOURCE_ID, { text: "We ship worldwide." });
+  });
+
+  it("sends knowledge_added once, as the owner, with the type and project only (no text)", async () => {
+    clients.service = fakeClient(() => ok(sourceRow()), reserved(true)).client;
+    await paste.POST(jsonRequest(body), params(PROJECT_ID));
+    expect(trackServerEvent).toHaveBeenCalledTimes(1);
+    const [event, resolve] = trackServerEvent.mock.calls[0] as [string, () => unknown];
+    expect(event).toBe("knowledge_added");
+    const payload = resolve();
+    expect(payload).toEqual({
+      distinctId: "user_a",
+      properties: { projectId: PROJECT_ID, type: "text" },
+    });
+    expect(JSON.stringify(payload)).not.toContain("We ship worldwide.");
+  });
+
+  it("sends no knowledge_added when the plan limit refuses the paste", async () => {
+    clients.service = fakeClient(() => ok(null), reserved(false)).client;
+    await paste.POST(jsonRequest(body), params(PROJECT_ID));
+    expect(trackServerEvent).not.toHaveBeenCalled();
   });
 
   it("uses Pro's limit when the server says the plan is Pro", async () => {
@@ -337,12 +362,26 @@ describe("POST /api/projects/:id/knowledge/finalize", () => {
     expect(processSource).toHaveBeenCalledWith(SOURCE_ID);
   });
 
+  it("sends knowledge_added once with the file type when the upload is finalized", async () => {
+    const { service } = setup(sourceRow({ type: "pdf", storage_key: KEY }));
+    service.storage.files.set(KEY, pdfBytes);
+    await finalize.POST(jsonRequest(body), params(PROJECT_ID));
+    expect(trackServerEvent).toHaveBeenCalledTimes(1);
+    const [event, resolve] = trackServerEvent.mock.calls[0] as [string, () => unknown];
+    expect(event).toBe("knowledge_added");
+    expect(resolve()).toEqual({
+      distinctId: "user_a",
+      properties: { projectId: PROJECT_ID, type: "pdf" },
+    });
+  });
+
   it("answers 409 when finalized twice", async () => {
     setup(null, { id: SOURCE_ID });
     const response = await finalize.POST(jsonRequest(body), params(PROJECT_ID));
     expect(response.status).toBe(409);
     expect((await errorOf(response)).code).toBe("conflict");
     expect(afterTasks).toHaveLength(0);
+    expect(trackServerEvent).not.toHaveBeenCalled();
   });
 
   it("is a 404 for a source that isn't in this owner's project", async () => {

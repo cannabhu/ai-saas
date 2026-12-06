@@ -1,6 +1,7 @@
 import "server-only";
 import type { ArcjetDecision } from "@arcjet/next";
 import { getChatClient, getConfigClient } from "./client";
+import { trackMessageBlocked } from "./track-blocked";
 
 export type ProtectResult =
   { allowed: true } | { allowed: false; reason: "rate_limit" | "injection" };
@@ -51,7 +52,7 @@ export async function protectChat(
 
   const reason = blockedReason(decision);
   if (!reason) return { allowed: true };
-  // Phase 4: PostHog message_blocked { reason }
+  trackMessageBlocked(key, reason);
   return { allowed: false, reason };
 }
 

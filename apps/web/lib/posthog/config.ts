@@ -36,6 +36,12 @@ export function readPostHogConfig(
     warnOnce(`${KEY_VAR} is set but ${HOST_VAR} is missing.`);
     return null;
   }
+  // This key is served to every browser. Only a public project token (phc_)
+  // may ever go out: never a personal (phx_) or project secret (phs_) key.
+  if (!key.startsWith("phc_")) {
+    warnOnce(`${KEY_VAR} must be the public project token (phc_…). PostHog stays off.`);
+    return null;
+  }
   if (!isHttpUrl(host)) {
     warnOnce(`${HOST_VAR} must be a full http(s) URL, e.g. https://eu.i.posthog.com.`);
     return null;

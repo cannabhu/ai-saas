@@ -80,3 +80,24 @@ describe("readPostHogConfig warnings", () => {
     warn.mockRestore();
   });
 });
+
+describe("only a public project token is ever served", () => {
+  it.each(["phs_projectsecret", "phx_personalkey", "sk_live_other"])(
+    "refuses %s, returns config: null and never echoes it",
+    async (key) => {
+      const { resetPostHogConfigWarningsForTests } = await import("../../lib/posthog/config");
+      resetPostHogConfigWarningsForTests();
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", key);
+      vi.stubEnv("NEXT_PUBLIC_POSTHOG_HOST", "https://eu.i.posthog.com");
+      const text = await GET().text();
+      expect(JSON.parse(text)).toEqual({ config: null });
+      expect(text).not.toContain(key);
+      expect(warn).toHaveBeenCalledWith(
+        "PostHog is off: NEXT_PUBLIC_POSTHOG_KEY must be the public project token (phc_…). PostHog stays off.",
+      );
+      expect(String(warn.mock.calls)).not.toContain(key);
+      warn.mockRestore();
+    },
+  );
+});

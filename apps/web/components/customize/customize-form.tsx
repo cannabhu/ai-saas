@@ -264,7 +264,12 @@ function ChoiceGroup<T extends string>({
   return (
     <fieldset className="flex flex-col gap-1.5">
       <legend className="mb-1.5 text-sm font-medium">{legend}</legend>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div
+        className={cn(
+          "grid gap-2",
+          options.length === 3 ? "grid-cols-3" : "grid-cols-2 sm:grid-cols-4",
+        )}
+      >
         {options.map((option) => (
           <label
             key={option}

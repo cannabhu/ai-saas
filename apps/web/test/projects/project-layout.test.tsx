@@ -56,8 +56,9 @@ describe("project page", () => {
     ).toEqual([
       `/dashboard/projects/${A}/knowledge`,
       `/dashboard/projects/${A}/conversations`,
+      `/dashboard/projects/${A}/customize`,
       `/dashboard/projects/${A}/install`,
     ]);
-    expect(sections.textContent?.match(/Soon/g)).toHaveLength(1);
+    expect(sections.textContent).not.toContain("Soon");
   });
 });

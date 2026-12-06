@@ -16,9 +16,29 @@ export function getPostHogServer(): PostHog | null {
   const config = readPostHogConfig();
   if (!config) return null;
   if (cached && cached.key === config.key && cached.host === config.host) return cached.client;
-  const client = new PostHog(config.key, { host: config.host, flushAt: 1, flushInterval: 0 });
+  const client = new PostHog(config.key, {
+    host: config.host,
+    flushAt: 1,
+    flushInterval: 0,
+    // Don't hold a serverless function open for long if PostHog is slow.
+    requestTimeout: 2000,
+    fetchRetryCount: 0,
+    // Uncaught exceptions and unhandled rejections. The edge runtime can't
+    // register process listeners, so Node.js only.
+    enableExceptionAutocapture: process.env.NEXT_RUNTIME === "nodejs",
+  });
   cached = { client, ...config };
   return client;
+}
+
+type RequestHeaders = Record<string, string | string[] | undefined>;
+
+/** The browser's PostHog distinct id, if posthog-js sent it (tracing headers). */
+function browserDistinctId(headers: RequestHeaders | undefined): string | undefined {
+  const value = headers?.["x-posthog-distinct-id"];
+  if (typeof value !== "string") return undefined;
+  const id = value.trim();
+  return id && id.length <= 200 ? id : undefined;
 }
 
 /**
@@ -44,16 +64,20 @@ export async function captureServerEvent(input: {
   }
 }
 
-/** Sends a server error to error tracking and waits for the upload. Never throws. */
+/**
+ * Sends a server error to error tracking and waits for the upload. Never throws.
+ * The distinct id is the one given, else the browser's from the request headers,
+ * else PostHog's personless id.
+ */
 export async function captureServerException(
   error: unknown,
-  input: { distinctId?: string; properties?: Properties } = {},
+  input: { distinctId?: string; properties?: Properties; requestHeaders?: RequestHeaders } = {},
 ): Promise<void> {
   const client = getPostHogServer();
   if (!client) return;
   try {
     await client.captureExceptionImmediate(error, {
-      distinctId: input.distinctId,
+      distinctId: input.distinctId ?? browserDistinctId(input.requestHeaders),
       properties: input.properties,
     });
   } catch (sendError) {

@@ -57,10 +57,12 @@ describe("PostHog server helper", () => {
       properties: { plan: "free" },
     });
     expect(instances).toHaveLength(1);
-    expect(instances[0]?.options).toEqual({
+    expect(instances[0]?.options).toMatchObject({
       host: "https://us.i.posthog.com",
       flushAt: 1,
       flushInterval: 0,
+      requestTimeout: 2000,
+      fetchRetryCount: 0,
     });
     expect(instances[0]?.captureImmediate).toHaveBeenCalledWith({
       distinctId: "user_1",
@@ -86,6 +88,26 @@ describe("PostHog server helper", () => {
       distinctId: "user_2",
       properties: { path: "/x" },
     });
+  });
+
+  it("uses the browser's distinct id from the request headers when none is given", async () => {
+    configure("phc_hdr");
+    const error = new Error("boom");
+    await captureServerException(error, {
+      requestHeaders: { "x-posthog-distinct-id": " user_9 " },
+    });
+    await captureServerException(error, {
+      requestHeaders: { "x-posthog-distinct-id": ["a", "b"] },
+    });
+    await captureServerException(error, {
+      distinctId: "user_explicit",
+      requestHeaders: { "x-posthog-distinct-id": "user_9" },
+    });
+    const calls = instances.at(-1)?.captureExceptionImmediate.mock.calls as [
+      unknown,
+      { distinctId?: string },
+    ][];
+    expect(calls.map(([, o]) => o.distinctId)).toEqual(["user_9", undefined, "user_explicit"]);
   });
 
   it("never throws when PostHog fails; it logs instead", async () => {

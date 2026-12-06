@@ -26,7 +26,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     scope: "project",
     section: "conversations",
     icon: "conversations",
-    built: false,
+    built: true,
   },
   { label: "Customize", scope: "project", section: "customize", icon: "customize", built: false },
   { label: "Install", scope: "project", section: "install", icon: "install", built: true },

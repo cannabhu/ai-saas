@@ -50,12 +50,18 @@ describe("navHref", () => {
     );
   });
 
+  it("links Conversations to the current project's conversations", () => {
+    expect(navHref(item("Conversations"), projectHref(A, "install"))).toBe(
+      `/dashboard/projects/${A}/conversations`,
+    );
+  });
+
   it("goes to /dashboard for per-project sections with no project selected", () => {
     expect(navHref(item("Install"), "/dashboard")).toBe("/dashboard");
   });
 
   it("has no link for sections not built yet", () => {
-    for (const label of ["Conversations", "Customize", "Billing"]) {
+    for (const label of ["Customize", "Billing"]) {
       expect(navHref(item(label), projectHref(A)), label).toBeUndefined();
     }
   });
@@ -81,6 +87,12 @@ describe("isActive", () => {
     expect(isActive(item("Projects"), "/dashboard")).toBe(true);
     expect(isActive(item("Projects"), `/dashboard/projects/${A}`)).toBe(true);
     expect(isActive(item("Projects"), `/dashboard/projects/${A}/install`)).toBe(false);
+  });
+
+  it("marks Conversations on its list and on a thread", () => {
+    expect(isActive(item("Conversations"), `/dashboard/projects/${A}/conversations`)).toBe(true);
+    expect(isActive(item("Conversations"), `/dashboard/projects/${A}/conversations/c1`)).toBe(true);
+    expect(isActive(item("Conversations"), `/dashboard/projects/${A}`)).toBe(false);
   });
 
   it("marks Usage on /dashboard/usage only", () => {

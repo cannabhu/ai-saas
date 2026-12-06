@@ -2,6 +2,8 @@
 
 **Result: 2 of 4 checks passed. Checks 3 and 4 are waiting on the product owner.** Checks 1 and 2 passed on a Vercel preview built from `main` at `04efc4c` (the latest main, with P4C-T06 merged). Checks 3 and 4 need the PostHog UI. The app's data is in a US PostHog project, and my PostHog access only reaches a different (EU) project, so the product owner is confirming those two. No check failed. One bug outside the four checks was filed as **P4C-T08** (see Notes). This sign-off waits for T08, then re-runs the iframe check.
 
+> **Progress (2026-12-06, before a restart for the PostHog key fix):** not yet done: the "Askwell activation" funnel isn't created, and checks 3 and 4 aren't verified. The PostHog MCP was waiting on sign-in. Still to do: sign in to the US project, create the funnel, verify check 3 (person `user_3N6rNKPjPRxAcX9IkJcwZF6PuwE`, 17:31–17:33 UTC) and check 4 (trace `b5492ab3-1e63-4223-be99-b2304d6c94df`), then the iframe and sign-out re-checks once T08 (PR #40) merges. I'll remove this note when the report is final.
+
 Checked on 2026-12-06 with headless Chromium. Preview: `https://ai-saas-git-p4c-t07-phase-4-signoff-nuellitys-projects.vercel.app`.
 
 ## What was tested

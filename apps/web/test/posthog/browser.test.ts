@@ -48,6 +48,8 @@ describe("loadPostHog", () => {
         disable_session_recording: true,
         session_recording: { maskAllInputs: true },
         person_profiles: "identified_only",
+        // PostHog ids go only to our own API, never to other hosts.
+        tracing_headers: [window.location.hostname],
       }),
     );
   });

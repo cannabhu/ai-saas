@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 
@@ -11,7 +12,11 @@ vi.mock("next/navigation", async () => {
   const actual = await vi.importActual<typeof import("next/navigation")>("next/navigation");
   return { usePathname: () => "/dashboard", redirect, unstable_rethrow: actual.unstable_rethrow };
 });
-vi.mock("@clerk/nextjs", () => ({ UserButton: () => <button type="button">User menu</button> }));
+vi.mock("@clerk/nextjs", () => ({
+  UserButton: () => <button type="button">User menu</button>,
+  ClerkProvider: ({ children }: { children: ReactNode }) => <>{children}</>,
+  useAuth: () => ({ isLoaded: false, userId: null }),
+}));
 vi.mock("../../lib/accounts/ensure-account", () => ({ ensureAccount }));
 vi.mock("../../lib/supabase", async () => vi.importActual("../../lib/supabase/errors"));
 

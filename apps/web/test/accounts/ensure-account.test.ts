@@ -24,18 +24,31 @@ const ownerFrom = vi.fn((table: string) => ({
 const ownerReadError = { value: null as null | { message: string } };
 const createOwnerClient = vi.fn(async () => ({ from: ownerFrom }));
 
-/** Service client fake: records upserts and applies them like `on conflict do nothing`. */
-const upsert = vi.fn(async (...[row]: [{ clerk_user_id: string; plan: string }, unknown]) => {
-  if (insertError.value) return { error: insertError.value };
-  if (!ownerRows.some((r) => r.clerk_user_id === row.clerk_user_id)) {
+/**
+ * Service client fake: records upserts and applies them like `on conflict do
+ * nothing`; `.select()` returns only the rows this call inserted.
+ */
+const upsert = vi.fn((...[row]: [{ clerk_user_id: string; plan: string }, unknown]) => ({
+  select: async () => {
+    if (insertError.value) return { data: null, error: insertError.value };
+    if (raceWinner.value) {
+      ownerRows.push({ ...row, created_at: "2026-12-05T00:00:00Z" });
+      return { data: [], error: null };
+    }
+    if (ownerRows.some((r) => r.clerk_user_id === row.clerk_user_id))
+      return { data: [], error: null };
     ownerRows.push({ ...row, created_at: "2026-12-05T00:00:00Z" });
-  }
-  return { error: null };
-});
+    return { data: [{ clerk_user_id: row.clerk_user_id }], error: null };
+  },
+}));
+/** Another tab inserted the row between our read and our insert. */
+const raceWinner = { value: false };
 const insertError = { value: null as null | { message: string } };
 const serviceFrom = vi.fn(() => ({ upsert }));
 const createServiceClient = vi.fn(() => ({ from: serviceFrom }));
 
+const trackServerEvent = vi.fn();
+vi.mock("../../lib/posthog/track", () => ({ trackServerEvent }));
 vi.mock("server-only", () => ({}));
 vi.mock("@clerk/nextjs/server", () => ({ auth }));
 vi.mock("../../lib/supabase", async () => {
@@ -53,6 +66,7 @@ beforeEach(() => {
   ownerRows.length = 0;
   ownerReadError.value = null;
   insertError.value = null;
+  raceWinner.value = false;
   auth.mockResolvedValue({ userId: "user_new" });
 });
 
@@ -119,5 +133,35 @@ describe("ensureAccount", () => {
   it("rejects a plan it doesn't know", async () => {
     ownerRows.push({ clerk_user_id: "user_new", plan: "gold", created_at: "x" });
     await expect(ensureAccount()).rejects.toBeInstanceOf(AccountError);
+  });
+
+  describe("signed_up", () => {
+    it("is sent once, as the new owner, when this call creates the account", async () => {
+      await ensureAccount();
+      expect(trackServerEvent).toHaveBeenCalledTimes(1);
+      const [event, resolve] = trackServerEvent.mock.calls[0] as [string, () => unknown];
+      expect(event).toBe("signed_up");
+      expect(resolve()).toEqual({ distinctId: "user_new", properties: {} });
+    });
+
+    it("is not sent on a later load", async () => {
+      await ensureAccount();
+      trackServerEvent.mockClear();
+      await ensureAccount();
+      await ensureAccount();
+      expect(trackServerEvent).not.toHaveBeenCalled();
+    });
+
+    it("is not sent by a tab that lost the insert race", async () => {
+      raceWinner.value = true;
+      await ensureAccount();
+      expect(trackServerEvent).not.toHaveBeenCalled();
+    });
+
+    it("is not sent when the insert fails", async () => {
+      insertError.value = { message: "boom" };
+      await expect(ensureAccount()).rejects.toBeInstanceOf(AccountError);
+      expect(trackServerEvent).not.toHaveBeenCalled();
+    });
   });
 });

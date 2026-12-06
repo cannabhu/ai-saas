@@ -10,8 +10,12 @@ const notFound = vi.hoisted(() =>
 );
 
 vi.mock("server-only", () => ({}));
+const capture = vi.hoisted(() => vi.fn());
+const loadPostHog = vi.hoisted(() => vi.fn(async () => ({ capture })));
+vi.mock("../../lib/posthog/browser", () => ({ loadPostHog }));
 vi.mock("next/navigation", () => ({
   notFound,
+  useParams: () => ({ id: "3f1c2b6e-8a4d-4c1e-9b7a-2d5e6f708192" }),
   unstable_rethrow: (error: unknown) => {
     if (error instanceof Error && error.message === "NEXT_NOT_FOUND") throw error;
   },
@@ -36,6 +40,8 @@ beforeEach(() => {
   getOwnedProject.mockResolvedValue({ id: ID, name: "Acme", publicKey: KEY });
   writeText.mockReset();
   writeText.mockResolvedValue(undefined);
+  capture.mockReset();
+  loadPostHog.mockClear();
   Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
 });
 afterEach(cleanup);
@@ -64,6 +70,34 @@ describe("Install page", () => {
       fireEvent.click(screen.getByRole("button", { name: "Copy" }));
     });
     expect(writeText).toHaveBeenCalledWith(SNIPPET);
+    expect(screen.getByRole("button", { name: "Copied" })).toBeTruthy();
+  });
+
+  it("sends snippet_copied once after a copy, with the project id only", async () => {
+    await renderPage();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Copy" }));
+    });
+    expect(capture).toHaveBeenCalledTimes(1);
+    expect(capture).toHaveBeenCalledWith("snippet_copied", { projectId: ID });
+    expect(JSON.stringify(capture.mock.calls)).not.toContain(KEY);
+  });
+
+  it("sends no snippet_copied when the copy fails", async () => {
+    writeText.mockRejectedValue(new Error("denied"));
+    await renderPage();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Copy" }));
+    });
+    expect(capture).not.toHaveBeenCalled();
+  });
+
+  it("still copies when PostHog isn't available", async () => {
+    loadPostHog.mockResolvedValueOnce(null as never);
+    await renderPage();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Copy" }));
+    });
     expect(screen.getByRole("button", { name: "Copied" })).toBeTruthy();
   });
 

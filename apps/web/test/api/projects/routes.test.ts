@@ -6,8 +6,10 @@ import { PROJECT, PROJECT_ID, ROW, fakeClient, jsonRequest, params } from "./fak
 const owner = fakeClient();
 const service = fakeClient();
 const ensureAccount = vi.fn();
+const trackServerEvent = vi.fn();
 
 vi.mock("server-only", () => ({}));
+vi.mock("../../../lib/posthog/track", () => ({ trackServerEvent }));
 vi.mock("@clerk/nextjs/server", () => ({ auth: vi.fn() }));
 vi.mock("../../../lib/supabase", async () => {
   const errors = await vi.importActual<typeof import("../../../lib/supabase/errors")>(
@@ -90,6 +92,15 @@ describe("POST /api/projects", () => {
     });
   });
 
+  it("sends project_created once, as the owner, with the new project's id", async () => {
+    service.state.next = { data: ROW, error: null };
+    await collection.POST(jsonRequest("POST", { name: "Acme docs" }));
+    expect(trackServerEvent).toHaveBeenCalledTimes(1);
+    const [event, resolve] = trackServerEvent.mock.calls[0] as [string, () => unknown];
+    expect(event).toBe("project_created");
+    expect(resolve()).toEqual({ distinctId: "user_a", properties: { projectId: PROJECT.id } });
+  });
+
   it("passes Pro's limit of 5 for a Pro account", async () => {
     ensureAccount.mockResolvedValue({ clerkUserId: "user_p", plan: "pro", createdAt: "x" });
     service.state.next = { data: ROW, error: null };
@@ -107,6 +118,7 @@ describe("POST /api/projects", () => {
     expect(await body(response)).toEqual({
       error: { code: "plan_limit", message: "Your Free plan allows 1 project." },
     });
+    expect(trackServerEvent).not.toHaveBeenCalled();
   });
 
   it("ignores an owner or limit sent in the body", async () => {

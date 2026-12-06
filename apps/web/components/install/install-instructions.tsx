@@ -1,5 +1,5 @@
 import { Panel } from "../ui/panel";
-import { CopyButton } from "./copy-button";
+import { SnippetCopyButton } from "./snippet-copy-button";
 import { widgetSnippet } from "./snippet";
 
 type InstallInstructionsProps = {
@@ -44,7 +44,7 @@ export function InstallInstructions({ appUrl, publicKey, isPreview }: InstallIns
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-medium">Your script tag</h3>
           <div className="flex items-center gap-2">
-            <CopyButton text={snippet} />
+            <SnippetCopyButton text={snippet} />
           </div>
         </div>
         {/* Rendered as a text child: React escapes it. */}

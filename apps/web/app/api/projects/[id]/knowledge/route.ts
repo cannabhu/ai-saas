@@ -3,6 +3,8 @@ import { createTextKnowledgeInputSchema, projectIdParamsSchema } from "@askwell/
 import type { CreateTextKnowledgeResponse } from "@askwell/shared";
 import { ensureAccount } from "../../../../../lib/accounts/ensure-account";
 import { processSource } from "../../../../../lib/knowledge/process-source";
+import { PRODUCT_EVENTS } from "../../../../../lib/posthog/events";
+import { trackServerEvent } from "../../../../../lib/posthog/track";
 import {
   releaseReservation,
   reserveSource,
@@ -38,7 +40,7 @@ export async function POST(request: Request, context: Context): Promise<Response
   try {
     const project = await getOwnedProject(params.data.id);
     if (!project) return errorResponse("not_found", "Project not found.");
-    const { plan } = await ensureAccount();
+    const { plan, clerkUserId } = await ensureAccount();
 
     // Ownership is checked: the service client may write for this project now.
     const db = createServiceClient();
@@ -68,6 +70,11 @@ export async function POST(request: Request, context: Context): Promise<Response
     after(() => processSource(sourceId, { text }));
 
     const body: CreateTextKnowledgeResponse = { source: toKnowledgeSource(data) };
+    // Type and project only: never the pasted text.
+    trackServerEvent(PRODUCT_EVENTS.knowledgeAdded, () => ({
+      distinctId: clerkUserId,
+      properties: { projectId: project.id, type: "text" },
+    }));
     return Response.json(body, { status: 201 });
   } catch (error) {
     return unexpectedError(error, "POST /api/projects/:id/knowledge");

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { APP_NAME } from "@askwell/shared";
@@ -7,7 +8,15 @@ import { NAV_ITEMS, isActive, type NavItem } from "../../components/dashboard/na
 const pathname = vi.hoisted(() => ({ value: "/dashboard" }));
 vi.mock("next/navigation", () => ({ usePathname: () => pathname.value, redirect: vi.fn() }));
 vi.mock("server-only", () => ({}));
-vi.mock("@clerk/nextjs", () => ({ UserButton: () => null }));
+const clerkProvider = vi.hoisted(() => vi.fn());
+vi.mock("@clerk/nextjs", () => ({
+  UserButton: () => null,
+  ClerkProvider: (props: { children: ReactNode }) => {
+    clerkProvider(props);
+    return <div data-testid="clerk-provider">{props.children}</div>;
+  },
+  useAuth: () => ({ isLoaded: false, userId: null }),
+}));
 vi.mock("../../lib/accounts/ensure-account", () => ({
   ensureAccount: vi.fn(async () => ({ clerkUserId: "user_1", plan: "free", createdAt: "x" })),
 }));
@@ -39,6 +48,22 @@ async function renderLayout() {
 }
 
 describe("dashboard layout", () => {
+  it("renders its own ClerkProvider (the root layout has none) around the whole dashboard", async () => {
+    await renderLayout();
+    expect(clerkProvider).toHaveBeenCalledWith(
+      expect.objectContaining({
+        signInUrl: "/sign-in",
+        signUpUrl: "/sign-up",
+        signInFallbackRedirectUrl: "/dashboard",
+        signUpFallbackRedirectUrl: "/dashboard",
+        afterSignOutUrl: "/sign-in",
+      }),
+    );
+    const provider = screen.getByTestId("clerk-provider");
+    expect(provider.contains(screen.getByText("page content"))).toBe(true);
+    expect(provider.contains(screen.getByRole("navigation", { name: "Dashboard" }))).toBe(true);
+  });
+
   it("shows APP_NAME and the page content", async () => {
     await renderLayout();
     expect(screen.getAllByText(APP_NAME).length).toBeGreaterThan(0);

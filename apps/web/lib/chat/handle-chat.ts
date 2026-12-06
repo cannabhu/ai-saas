@@ -1,12 +1,11 @@
 import "server-only";
 import { widgetChatInputSchema, type ErrorCode, type WidgetChatResponse } from "@askwell/shared";
 import { protectChat } from "../arcjet";
-import { embedText } from "../openai";
+import { embedText, getChatModel } from "../openai";
 import { PRODUCT_EVENTS } from "../posthog/events";
 import { trackServerEvent } from "../posthog/track";
 import { createServiceClient } from "../supabase";
 import { answer } from "./answer";
-import { estimateCostUsd } from "./cost";
 import {
   consumeMessage,
   conversationBelongs,
@@ -17,6 +16,7 @@ import {
   saveChatTurn,
 } from "./data";
 import { buildPrompt, type HistoryMessage } from "./prompt";
+import { traceReply } from "./trace";
 
 export type ChatOutcome =
   { ok: true; body: WidgetChatResponse } | { ok: false; code: ErrorCode; message: string };
@@ -59,12 +59,31 @@ export async function handleChat(req: Request, raw: unknown): Promise<ChatOutcom
   }
 
   // 4. Retrieve, in this project only.
-  const started = Date.now();
   const chunks = await matchChunks(db, project.id, await embedText(message));
 
   // 5. Answer, with this conversation's last messages as history.
   const history: HistoryMessage[] = conversationId ? await readHistory(db, conversationId) : [];
-  const result = await answer(buildPrompt(chunks, history, message));
+  const prompt = buildPrompt(chunks, history, message);
+  const trace = {
+    conversationId: conversationId ?? null,
+    projectId: project.id,
+    ownerId: project.ownerId,
+  };
+  const started = Date.now();
+  let result: Awaited<ReturnType<typeof answer>>;
+  try {
+    result = await answer(prompt);
+  } catch (error) {
+    // A model error still gets a trace, flagged. The route answers 500 as before.
+    traceReply({
+      ...trace,
+      model: getChatModel(),
+      latencyMs: Date.now() - started,
+      ok: false,
+      error,
+    });
+    throw error;
+  }
   const latencyMs = Date.now() - started;
 
   // 6. Save.
@@ -85,16 +104,16 @@ export async function handleChat(req: Request, raw: unknown): Promise<ChatOutcom
         : null,
     );
   }
-  const trace = {
+  // AI trace, grouped per conversation; metadata only, sent after the response.
+  traceReply({
+    ...trace,
+    conversationId: savedId,
     model: result.model,
+    latencyMs,
+    ok: true,
     inputTokens: result.inputTokens,
     outputTokens: result.outputTokens,
-    costUsd: estimateCostUsd(result.model, result),
-    latencyMs,
-    projectId: project.id,
-  };
-  // Phase 4: PostHog AI trace (model, tokens, cost, latency, project id)
-  void trace;
+  });
 
   return { ok: true, body: { conversationId: savedId, reply: result.reply } };
 }

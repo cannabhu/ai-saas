@@ -94,6 +94,14 @@ describe("syncReplay", () => {
     posthog.sessionRecordingStarted.mockReturnValue(false);
   });
 
+  it("stops on a non-replay page even while a start is still loading (not yet reported as started)", () => {
+    posthog.sessionRecordingStarted.mockReturnValue(false);
+    syncReplay(ph, "/dashboard");
+    syncReplay(ph, "/sign-in");
+    expect(posthog.startSessionRecording).toHaveBeenCalledTimes(1);
+    expect(posthog.stopSessionRecording).toHaveBeenCalledTimes(1);
+  });
+
   it("stops recording elsewhere, e.g. sign-in", () => {
     posthog.sessionRecordingStarted.mockReturnValueOnce(true);
     syncReplay(ph, "/sign-in");

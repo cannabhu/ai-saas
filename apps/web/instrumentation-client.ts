@@ -1,15 +1,7 @@
-import { loadPostHog, syncReplay } from "./lib/posthog/browser";
+import { loadPostHog } from "./lib/posthog/browser";
 
-// Runs before the app hydrates, on every page. On /embed loadPostHog returns
-// null without a request, so customers' sites never load PostHog.
-void loadPostHog(window.location.pathname).then((posthog) => {
-  if (posthog) syncReplay(posthog, window.location.pathname);
-});
-
-/** Client navigations: start or stop replay for the page being opened. */
-export function onRouterTransitionStart(url: string): void {
-  const { pathname } = new URL(url, window.location.href);
-  void loadPostHog(pathname).then((posthog) => {
-    if (posthog) syncReplay(posthog, pathname);
-  });
-}
+// Runs before the app hydrates, on every page: start loading PostHog early.
+// On /embed loadPostHog returns null without a request, so customers' sites
+// never load PostHog. Replay is switched per page by <PostHogReplay />, once
+// the page has rendered.
+void loadPostHog(window.location.pathname);

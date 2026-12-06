@@ -38,14 +38,17 @@ async function init(): Promise<PostHog | null> {
   return posthog;
 }
 
-/** Records only on replay pages; stops when the owner navigates elsewhere. */
+/**
+ * Records only on replay pages. Off them it always stops: stopping also
+ * cancels a start whose recorder script is still loading, which
+ * sessionRecordingStarted() doesn't report yet.
+ */
 export function syncReplay(posthog: PostHog, pathname: string): void {
-  const recording = posthog.sessionRecordingStarted();
-  if (isReplayPath(pathname)) {
-    if (!recording) posthog.startSessionRecording();
-  } else if (recording) {
+  if (!isReplayPath(pathname)) {
     posthog.stopSessionRecording();
+    return;
   }
+  if (!posthog.sessionRecordingStarted()) posthog.startSessionRecording();
 }
 
 /** Test hook: forget the loaded instance. */

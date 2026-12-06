@@ -8,7 +8,7 @@ import {
   SIGN_IN_PATH,
   SIGN_UP_PATH,
 } from "../lib/auth/routes";
-import { PostHogIdentify } from "../components/analytics";
+import { PostHogIdentify, PostHogReplay } from "../components/analytics";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -29,6 +29,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
         <body className="min-h-screen antialiased">
           {children}
           <PostHogIdentify />
+          <PostHogReplay />
         </body>
       </html>
     </ClerkProvider>

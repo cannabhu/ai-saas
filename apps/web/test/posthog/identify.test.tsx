@@ -59,6 +59,13 @@ describe("PostHogIdentify", () => {
     expect(ph.reset).toHaveBeenCalledTimes(1);
   });
 
+  it("resets a leftover identity when the page loads signed out (e.g. signed out in another tab)", async () => {
+    Object.assign(ph, { distinctId: "user_old", identified: true });
+    await mount();
+    expect(ph.reset).toHaveBeenCalledTimes(1);
+    expect(ph.identify).not.toHaveBeenCalled();
+  });
+
   it("leaves an anonymous visitor alone", async () => {
     await mount();
     expect(ph.identify).not.toHaveBeenCalled();

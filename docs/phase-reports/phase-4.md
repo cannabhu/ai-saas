@@ -1,8 +1,6 @@
 # Phase 4 sign-off
 
-**Result: 2 of 4 checks passed. Checks 3 and 4 are waiting on the product owner.** Checks 1 and 2 passed on a Vercel preview built from `main` at `04efc4c` (the latest main, with P4C-T06 merged). Checks 3 and 4 need the PostHog UI. The app's data is in a US PostHog project, and my PostHog access only reaches a different (EU) project, so the product owner is confirming those two. No check failed. One bug outside the four checks was filed as **P4C-T08** (see Notes). This sign-off waits for T08, then re-runs the iframe check.
-
-> **Progress (2026-12-06, before a restart for the PostHog key fix):** not yet done: the "Askwell activation" funnel isn't created, and checks 3 and 4 aren't verified. The PostHog MCP was waiting on sign-in. Still to do: sign in to the US project, create the funnel, verify check 3 (person `user_3N6rNKPjPRxAcX9IkJcwZF6PuwE`, 17:31–17:33 UTC) and check 4 (trace `b5492ab3-1e63-4223-be99-b2304d6c94df`), then the iframe and sign-out re-checks once T08 (PR #40) merges. I'll remove this note when the report is final.
+**Result: all 4 checks passed.** The chat run was on a Vercel preview built from `main` at `04efc4c` (the latest main then, with P4C-T06 merged). I checked checks 3 and 4 in the app's US PostHog project, and created the "Askwell activation" funnel there. One bug outside the four checks was filed and fixed as **P4C-T08**. Its re-check passed on a preview built after merging it (`d102b3d`); see Notes.
 
 Checked on 2026-12-06 with headless Chromium. Preview: `https://ai-saas-git-p4c-t07-phase-4-signoff-nuellitys-projects.vercel.app`.
 
@@ -12,8 +10,8 @@ Checked on 2026-12-06 with headless Chromium. Preview: `https://ai-saas-git-p4c-
 | --- | --- | --- |
 | 1 | A widget chat appears in Conversations after Refresh; the thread shows both sides; chat text is masked in the session replay | **Passed.** Before the chat: 0 conversations. After Refresh: 1, previewing the first question. The thread showed 2 visitor and 2 bot messages. In the replay data, every chat text element was recorded only as an empty placeholder box of its size, and none of the chat text appears anywhere. |
 | 2 | The usage count on the Usage page goes up by 1 per accepted message | **Passed.** 0 / 100 before, 2 / 100 after 2 accepted messages. A third message refused as prompt injection was not counted. |
-| 3 | PostHog shows every §6.11 event, and the "Askwell activation" funnel | **Waiting on the product owner.** The browser sent the landing `$pageview`, `$identify` and `snippet_copied` (seen in its PostHog uploads). The server events can only be seen in PostHog. The lead is creating the funnel. |
-| 4 | A bot reply appears as an AI trace with its cost | **Waiting on the product owner.** Both replies were answered (200). The trace to check is the conversation id, `b5492ab3-1e63-4223-be99-b2304d6c94df`. |
+| 3 | PostHog shows every §6.11 event, and the "Askwell activation" funnel | **Passed.** The test person has the landing `$pageview` (`/`), `signed_up`, `project_created`, `knowledge_added` (`type: text`), `snippet_copied`, `first_chat` and `message_blocked` (`reason: injection`), each once, in that order. The funnel is saved: [Askwell activation](https://us.posthog.com/project/794505/insights/eWiwtv5B). `upgraded` is 0, as expected until Phase 5. |
+| 4 | A bot reply appears as an AI trace with its cost | **Passed.** Trace `b5492ab3-1e63-4223-be99-b2304d6c94df` has 2 `$ai_generation` events, one per reply, each with model, tokens, cost and latency. No message text is stored. |
 
 ## Steps
 
@@ -41,17 +39,32 @@ The test browser kept a copy of every request it sent to PostHog: 25 in this run
 
 The product owner can watch the same replay in PostHog. It belongs to person `user_3N6rNKPjPRxAcX9IkJcwZF6PuwE`, 17:32–17:33 UTC.
 
-## Checks 3 and 4: what the product owner confirms
+## Checks 3 and 4: what PostHog shows
 
-Everything is under person `user_3N6rNKPjPRxAcX9IkJcwZF6PuwE`, between 17:31 and 17:33 UTC on 2026-12-06.
+I queried the US PostHog project (`794505`) for person `user_3N6rNKPjPRxAcX9IkJcwZF6PuwE`, 17:31–17:33 UTC on 2026-12-06.
 
-| Check | What PostHog should show |
-| --- | --- |
-| 3. Events | Landing `$pageview`, `signed_up`, `project_created`, `knowledge_added` (`type: text`), `snippet_copied`, `first_chat` and `message_blocked` (`reason: injection`), once each |
-| 3. Funnel | "Askwell activation": Landing pageview → signed_up → project_created → knowledge_added → snippet_copied → first_chat → upgraded. `upgraded` stays empty until Phase 5 adds billing; that is expected. |
-| 4. AI trace | Trace `b5492ab3-1e63-4223-be99-b2304d6c94df` with 2 generations, each with model, tokens, cost and latency, and no message text |
+**Check 3: events.** Each §6.11 event appears once, in the order of the steps:
 
-I'll update this report with the product owner's answer.
+| Time (UTC) | Event | Property |
+| --- | --- | --- |
+| 17:31:48 | `$pageview` | `$pathname: /` |
+| 17:32:00 | `signed_up` | |
+| 17:32:01 | `project_created` | |
+| 17:32:05 | `knowledge_added` | `type: text` |
+| 17:32:17 | `snippet_copied` | |
+| 17:32:33 | `first_chat` | |
+| 17:32:37 | `message_blocked` | `reason: injection` |
+
+**Check 3: funnel.** I created the saved insight [Askwell activation](https://us.posthog.com/project/794505/insights/eWiwtv5B): Landing pageview (`$pageview` where `$pathname` is `/`) → `signed_up` → `project_created` → `knowledge_added` → `snippet_copied` → `first_chat` → `upgraded`. It uses a 14-day conversion window over the last 30 days. It shows 6 landing visitors, 3 of whom reach `first_chat` (the 3 sign-off runs). `upgraded` is 0: Phase 5 adds billing, so that is expected.
+
+**Check 4: AI trace.** Trace `b5492ab3-1e63-4223-be99-b2304d6c94df` has 2 generations:
+
+| Time (UTC) | Model | Tokens in / out | Cost (USD) | Latency |
+| --- | --- | --- | --- | --- |
+| 17:32:33 | `gpt-4o-2024-08-06` | 199 / 8 | 0.000578 | 0.82 s |
+| 17:32:36 | `gpt-4o-2024-08-06` | 222 / 6 | 0.000615 | 1.02 s |
+
+I listed every property key on both events. None holds message text: there's no `$ai_input` and no `$ai_output_choices`, only ids, model, token, cost and latency fields. The refused message has no generation, as it never reached the model.
 
 ## Screenshots
 
@@ -66,15 +79,17 @@ Screenshots are on the side branch `pr-assets/p4c-t07`, which isn't for merge. T
 
 ## Notes
 
-- **Bug filed: the widget iframe runs Clerk.** `/embed` goes through Clerk's middleware and the root layout's `ClerkProvider`. So on a visitor's site the iframe redirects through Clerk's handshake, loads Clerk's script and calls Clerk's API. None of that is needed, since the widget has no sign-in. It costs about 2 seconds of redirects in dev, and every visitor's browser contacts Clerk. This isn't one of the four checks, and it's outside this task's files. Filed as **P4C-T08** (Dwight): `/embed` comes out of the proxy matcher, and `ClerkProvider` moves into the dashboard and sign-in/up layouts. After T08 merges, I'll re-check that the iframe makes no Clerk requests and no 307 redirects, and try the sign-out repro once more. Results will be added here.
-- **The owner was signed out once, unexplained.** In 2 of my first runs, the owner's tab was sent to sign-in about 45 seconds after sign-up, right after the widget sent a message in the same browser. The final run and 3 targeted tries didn't reproduce it, so I can't call it a product bug. It may be linked to the bug above. I mentioned it to the lead with the details. It didn't affect any check: all four were measured in the final run.
-- **PostHog access.** My PostHog tool only sees an EU project, and the app's data is in the US project. So the lead or the product owner creates the funnel and confirms checks 3 and 4. The product owner is restarting me with US access, so I can do both myself.
+- **Bug filed and fixed: the widget iframe ran Clerk.** `/embed` went through Clerk's middleware and the root layout's `ClerkProvider`. So on a visitor's site the iframe redirected through Clerk's handshake, loaded Clerk's script and called Clerk's API, though the widget has no sign-in. Filed as **P4C-T08** (Dwight, PR #40, merged).
+- **T08 re-check: passed.** On the preview of this branch after merging main (`d102b3d`), I signed up a new owner, created a project, and opened the widget from another origin with 2 messages (one answered, one refused as injection). `/embed` returned **200** with no redirect. The widget page and its iframe made 18 requests: the page, `widget.js`, the config call, `/embed`, its scripts and the 2 chat calls. **None went to Clerk**, none was a redirect, and no Clerk cookie was set for the visitor's site. The one outside request is Vercel's preview toolbar script (`vercel.live`), which only previews load.
+- **The owner sign-out: not reproduced.** In 2 of my first runs, the owner's tab was sent to sign-in about 45 seconds after sign-up, right after the widget sent a message in the same browser. In the T08 re-check, the owner's tab stayed on Conversations for 100 seconds after the widget's messages. Then it opened Usage, still signed in. Together with the earlier 4 tries, that's 5 runs without it. It was most likely the iframe's Clerk handshake writing over the owner's session, which T08 removed. I can't prove that, so I'm noting it rather than calling it fixed.
+- **Test-side flake.** Two re-check attempts stopped before reaching the dashboard after sign-up. The third went through. They created no Clerk users. I didn't see a product error, so I didn't file one.
+- **PostHog access.** The product owner signed my PostHog tool in to the US project, so I created the funnel and checked 3 and 4 myself.
 - **Protected previews.** As in Phase 3, the test browser added the Vercel bypass header to the widget's two public requests only. The secret isn't in any code, snippet or report.
-- **Not in this build.** PR #38 (a 3-second limit on server analytics sends) merged after this run. It doesn't change what any check shows. The re-run after T08 will include it.
+- **Not in the chat run's build.** PR #38 (a 3-second limit on server analytics sends) merged after the chat run. It doesn't change what any check shows. The T08 re-check build (`d102b3d`) includes it.
 
 ## Cleanup
 
-Deleted all 7 test users from this task: the final run, the 2 earlier runs and the 4 sign-out tries. That means their `accounts` rows (their projects, knowledge, chunks and conversations go with them by cascade) and the Clerk users. A query afterwards found no accounts, projects, orphaned knowledge sources or stored files left. PostHog keeps the events and replays, which checks 3 and 4 need.
+Deleted all 9 test users from this task: the final run, the 2 earlier runs, the 4 sign-out tries and the 2 T08 re-check runs. That means their `accounts` rows (their projects, knowledge, chunks and conversations go with them by cascade) and the Clerk users. A query afterwards found no accounts, projects, orphaned knowledge sources or stored files left. PostHog keeps the events and replays, which checks 3 and 4 need.
 
 ## Repeat it yourself (product owner)
 
@@ -83,4 +98,4 @@ Deleted all 7 test users from this task: the final run, the 2 earlier runs and t
 3. Open **Usage** and note the count. Open **Install**, click **Copy**, paste the snippet into an `index.html`, and serve that folder from another origin (for example `npx serve`).
 4. Open **Conversations** in one tab. In another, open your page, click the chat button and ask two questions.
 5. Back in Conversations, click **Refresh**: the chat appears. Open it to see both sides. **Usage** is up by 2.
-6. In PostHog: check the replay (the message text should be hidden), your person's events, the "Askwell activation" funnel, and LLM analytics → Traces for your conversation.
+6. In PostHog (US project): check the replay (the message text should be hidden), your person's events, the [Askwell activation](https://us.posthog.com/project/794505/insights/eWiwtv5B) funnel, and LLM analytics → Traces for your conversation.

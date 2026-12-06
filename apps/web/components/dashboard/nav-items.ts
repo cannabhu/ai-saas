@@ -30,7 +30,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   },
   { label: "Customize", scope: "project", section: "customize", icon: "customize", built: false },
   { label: "Install", scope: "project", section: "install", icon: "install", built: true },
-  { label: "Usage", scope: "account", icon: "usage", built: false },
+  { label: "Usage", scope: "account", href: "/dashboard/usage", icon: "usage", built: true },
   { label: "Billing", scope: "account", icon: "billing", built: false },
 ];
 

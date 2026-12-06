@@ -54,7 +54,7 @@ describe("dashboard layout", () => {
     expect(items).toEqual(LABELS);
   });
 
-  it("links Projects, Knowledge and Install; with no project selected they go to /dashboard", async () => {
+  it("links Projects, Knowledge, Install and Usage; with no project selected per-project links go to /dashboard", async () => {
     await renderLayout();
     const nav = screen.getByRole("navigation", { name: "Dashboard" });
     const links = within(nav).getAllByRole("link");
@@ -62,10 +62,12 @@ describe("dashboard layout", () => {
       ["Projects", "/dashboard"],
       ["Knowledge", "/dashboard"],
       ["Install", "/dashboard"],
+      ["Usage", "/dashboard/usage"],
     ]);
     expect(links[0]?.getAttribute("aria-current")).toBe("page");
     expect(links[1]?.getAttribute("aria-current")).toBeNull();
     expect(links[2]?.getAttribute("aria-current")).toBeNull();
+    expect(links[3]?.getAttribute("aria-current")).toBeNull();
   });
 
   it("points per-project links at the current project", async () => {
@@ -83,7 +85,7 @@ describe("dashboard layout", () => {
   it("marks sections that aren't built yet disabled with a Soon tag", async () => {
     await renderLayout();
     const nav = screen.getByRole("navigation", { name: "Dashboard" });
-    for (const label of ["Conversations", "Customize", "Usage", "Billing"]) {
+    for (const label of ["Conversations", "Customize", "Billing"]) {
       const item = within(nav).getByText(label).closest("li");
       expect(item?.querySelector("a"), label).toBeNull();
       expect(item?.querySelector('[aria-disabled="true"]'), label).not.toBeNull();

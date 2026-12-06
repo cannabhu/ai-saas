@@ -55,9 +55,14 @@ describe("navHref", () => {
   });
 
   it("has no link for sections not built yet", () => {
-    for (const label of ["Conversations", "Customize", "Usage", "Billing"]) {
+    for (const label of ["Conversations", "Customize", "Billing"]) {
       expect(navHref(item(label), projectHref(A)), label).toBeUndefined();
     }
+  });
+
+  it("links Usage to /dashboard/usage everywhere", () => {
+    expect(navHref(item("Usage"), projectHref(A, "install"))).toBe("/dashboard/usage");
+    expect(navHref(item("Usage"), "/dashboard")).toBe("/dashboard/usage");
   });
 
   it("keeps Projects at /dashboard everywhere", () => {
@@ -76,5 +81,11 @@ describe("isActive", () => {
     expect(isActive(item("Projects"), "/dashboard")).toBe(true);
     expect(isActive(item("Projects"), `/dashboard/projects/${A}`)).toBe(true);
     expect(isActive(item("Projects"), `/dashboard/projects/${A}/install`)).toBe(false);
+  });
+
+  it("marks Usage on /dashboard/usage only", () => {
+    expect(isActive(item("Usage"), "/dashboard/usage")).toBe(true);
+    expect(isActive(item("Usage"), "/dashboard")).toBe(false);
+    expect(isActive(item("Projects"), "/dashboard/usage")).toBe(false);
   });
 });

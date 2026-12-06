@@ -53,7 +53,11 @@ describe("project page", () => {
     expect(sections.textContent).toContain("Knowledge");
     expect(
       screen.getAllByRole("link", { name: "Open" }).map((link) => link.getAttribute("href")),
-    ).toEqual([`/dashboard/projects/${A}/knowledge`, `/dashboard/projects/${A}/install`]);
-    expect(sections.textContent?.match(/Soon/g)).toHaveLength(2);
+    ).toEqual([
+      `/dashboard/projects/${A}/knowledge`,
+      `/dashboard/projects/${A}/conversations`,
+      `/dashboard/projects/${A}/install`,
+    ]);
+    expect(sections.textContent?.match(/Soon/g)).toHaveLength(1);
   });
 });

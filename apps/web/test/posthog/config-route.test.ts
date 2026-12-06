@@ -101,3 +101,14 @@ describe("only a public project token is ever served", () => {
     },
   );
 });
+
+describe("PostHog regions", () => {
+  it.each(["https://us.i.posthog.com", "https://eu.i.posthog.com"])("accepts %s", (host) => {
+    expect(
+      readPostHogConfig({ NEXT_PUBLIC_POSTHOG_KEY: "phc_x", NEXT_PUBLIC_POSTHOG_HOST: host }),
+    ).toEqual({
+      key: "phc_x",
+      host,
+    });
+  });
+});

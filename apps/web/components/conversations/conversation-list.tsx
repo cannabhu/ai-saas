@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ConversationSummary } from "@askwell/shared";
 import { projectHref } from "../dashboard/project-path";
+import { Reveal } from "../motion";
 import { buttonClasses } from "../ui/button";
 import { EmptyState } from "../ui/empty-state";
 import { Panel } from "../ui/panel";
@@ -55,7 +56,7 @@ export function ConversationList({ projectId, conversations, now }: Conversation
       {conversations.length === 0 ? (
         <EmptyState
           title="No conversations yet"
-          description="Install the widget on your website. Chats show up here."
+          description="When visitors chat with your widget, each conversation shows up here, newest first. Install the widget to get started."
           icon={ChatIcon}
           action={
             <Link href={projectHref(projectId, "install")} className={buttonClasses("primary")}>
@@ -65,29 +66,44 @@ export function ConversationList({ projectId, conversations, now }: Conversation
         />
       ) : (
         <ul className="flex flex-col gap-2" aria-label="Conversations">
-          {conversations.map((c) => (
+          {conversations.map((c, index) => (
             <li key={c.id}>
-              <Panel
-                as={Link}
-                href={conversationHref(projectId, c.id)}
-                className="flex flex-col gap-1 p-4 transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
-                <p
-                  className={`${NO_CAPTURE} line-clamp-2 text-sm font-medium break-words`}
-                  data-testid="conversation-preview"
+              <Reveal delay={Math.min(index, 6) * 40}>
+                <Panel
+                  as={Link}
+                  href={conversationHref(projectId, c.id)}
+                  className="group flex items-start gap-3 p-4 transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
-                  {c.preview || "(empty message)"}
-                </p>
-                <p className="flex flex-wrap gap-x-2 text-xs text-muted">
-                  <span>
-                    {c.messageCount} message{c.messageCount === 1 ? "" : "s"}
+                  <span
+                    aria-hidden="true"
+                    className="flex size-9 shrink-0 items-center justify-center rounded-pill border border-border bg-surface text-muted"
+                  >
+                    {ChatIcon}
                   </span>
-                  <span aria-hidden="true">·</span>
-                  <time dateTime={c.createdAt} title={formatDateTime(c.createdAt)}>
-                    {formatRelativeTime(c.createdAt, now)}
-                  </time>
-                </p>
-              </Panel>
+                  <span className="flex min-w-0 flex-1 flex-col gap-1">
+                    <span
+                      className={`${NO_CAPTURE} line-clamp-2 text-sm font-medium break-words`}
+                      data-testid="conversation-preview"
+                    >
+                      {c.preview || "(empty message)"}
+                    </span>
+                    <span className="flex flex-wrap items-center gap-x-2 text-xs text-muted">
+                      <span className="rounded-pill border border-border px-2 py-0.5 tabular-nums">
+                        {c.messageCount} message{c.messageCount === 1 ? "" : "s"}
+                      </span>
+                      <time dateTime={c.createdAt} title={formatDateTime(c.createdAt)}>
+                        {formatRelativeTime(c.createdAt, now)}
+                      </time>
+                    </span>
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="self-center text-muted transition-transform motion-safe:group-hover:translate-x-0.5"
+                  >
+                    →
+                  </span>
+                </Panel>
+              </Reveal>
             </li>
           ))}
         </ul>

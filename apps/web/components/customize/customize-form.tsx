@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import {
   APP_NAME,
   MAX_WIDGET_HEADER_TEXT_LENGTH,
@@ -124,8 +124,8 @@ export function CustomizeForm({
     <div className="flex flex-col gap-6">
       {locked ? <UpgradePrompt refused={refused} /> : null}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <Panel as="form" onSubmit={onSubmit} noValidate className="flex flex-col gap-5 p-5">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <Panel as="form" onSubmit={onSubmit} noValidate className="flex flex-col gap-6 p-5 sm:p-6">
           <div>
             <h2 className="text-base font-semibold">Widget look</h2>
             <p className="text-sm text-muted">
@@ -135,86 +135,104 @@ export function CustomizeForm({
             </p>
           </div>
 
-          <fieldset disabled={locked} className="flex flex-col gap-5 disabled:opacity-60">
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="customize-color" className="text-sm font-medium">
-                Button color
-              </label>
-              <div className="flex items-center gap-2">
-                <input
-                  type="color"
-                  aria-label="Pick a button color"
-                  value={config.buttonColor ?? saved.buttonColor}
-                  onChange={(e) => set("buttonColor", e.target.value)}
-                  className="h-10 w-12 flex-none cursor-pointer rounded-control border border-border bg-glass p-1 disabled:cursor-not-allowed"
-                />
-                <input
-                  id="customize-color"
-                  value={draft.buttonColor}
-                  onChange={(e) => set("buttonColor", e.target.value.trim())}
-                  maxLength={7}
-                  spellCheck={false}
-                  aria-invalid={errors.buttonColor ? true : undefined}
-                  aria-describedby={errors.buttonColor ? "customize-color-error" : undefined}
-                  className="h-10 w-full rounded-control border border-border bg-glass px-3 font-mono text-sm focus-visible:outline-2 focus-visible:outline-ring"
-                />
+          <fieldset disabled={locked} className="flex flex-col gap-6 disabled:opacity-60">
+            <FormSection title="Button">
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="customize-color" className="text-sm font-medium">
+                  Button color
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="color"
+                    aria-label="Pick a button color"
+                    value={config.buttonColor ?? saved.buttonColor}
+                    onChange={(e) => set("buttonColor", e.target.value)}
+                    className="h-10 w-12 flex-none cursor-pointer rounded-control border border-border bg-glass p-1 transition-colors hover:border-border-strong disabled:cursor-not-allowed"
+                  />
+                  <input
+                    id="customize-color"
+                    value={draft.buttonColor}
+                    onChange={(e) => set("buttonColor", e.target.value.trim())}
+                    maxLength={7}
+                    spellCheck={false}
+                    aria-invalid={errors.buttonColor ? true : undefined}
+                    aria-describedby={errors.buttonColor ? "customize-color-error" : undefined}
+                    className="h-10 w-full rounded-control border border-border bg-glass px-3 font-mono text-sm focus-visible:outline-2 focus-visible:outline-ring"
+                  />
+                </div>
+                <FieldError id="customize-color-error" message={errors.buttonColor} />
               </div>
-              <FieldError id="customize-color-error" message={errors.buttonColor} />
-            </div>
 
-            <ChoiceGroup
-              legend="Position"
-              name="position"
-              options={WIDGET_POSITIONS}
-              labels={POSITION_LABELS}
-              value={draft.position}
-              onChange={(value) => set("position", value)}
-            />
-
-            <div className="flex flex-col gap-1.5">
-              <TextField
-                id="customize-label"
-                label="Button label"
-                value={draft.label}
-                maxLength={MAX_WIDGET_LABEL_LENGTH}
-                onChange={(e) => set("label", e.target.value)}
-                aria-invalid={errors.label ? true : undefined}
-                aria-describedby={errors.label ? "customize-label-error" : undefined}
+              <ChoiceGroup
+                legend="Position"
+                name="position"
+                options={WIDGET_POSITIONS}
+                labels={POSITION_LABELS}
+                value={draft.position}
+                onChange={(value) => set("position", value)}
               />
-              <FieldError id="customize-label-error" message={errors.label} />
-            </div>
 
-            <ChoiceGroup
-              legend="Open animation"
-              name="animation"
-              options={WIDGET_ANIMATIONS}
-              labels={ANIMATION_LABELS}
-              value={draft.animation}
-              onChange={(value) => set("animation", value)}
-            />
+              <div className="flex flex-col gap-1.5">
+                <TextField
+                  id="customize-label"
+                  label="Button label"
+                  value={draft.label}
+                  maxLength={MAX_WIDGET_LABEL_LENGTH}
+                  onChange={(e) => set("label", e.target.value)}
+                  aria-invalid={errors.label ? true : undefined}
+                  aria-describedby={errors.label ? "customize-label-error" : undefined}
+                />
+                <FieldError id="customize-label-error" message={errors.label} />
+              </div>
+            </FormSection>
 
-            <div className="flex flex-col gap-1.5">
-              <TextField
-                id="customize-header"
-                label="Header text"
-                value={draft.headerText}
-                maxLength={MAX_WIDGET_HEADER_TEXT_LENGTH}
-                onChange={(e) => set("headerText", e.target.value)}
-                aria-invalid={errors.headerText ? true : undefined}
-                aria-describedby={errors.headerText ? "customize-header-error" : undefined}
+            <FormSection title="Chat panel">
+              <ChoiceGroup
+                legend="Open animation"
+                name="animation"
+                options={WIDGET_ANIMATIONS}
+                labels={ANIMATION_LABELS}
+                value={draft.animation}
+                onChange={(value) => set("animation", value)}
               />
-              <FieldError id="customize-header-error" message={errors.headerText} />
-            </div>
 
-            <label className="flex items-center gap-2 text-sm font-medium">
-              <input
-                type="checkbox"
-                checked={draft.showBadge}
-                onChange={(e) => set("showBadge", e.target.checked)}
-                className="size-4 accent-current"
-              />
-              Show the &ldquo;Powered by {APP_NAME}&rdquo; badge
-            </label>
+              <div className="flex flex-col gap-1.5">
+                <TextField
+                  id="customize-header"
+                  label="Header text"
+                  value={draft.headerText}
+                  maxLength={MAX_WIDGET_HEADER_TEXT_LENGTH}
+                  onChange={(e) => set("headerText", e.target.value)}
+                  aria-invalid={errors.headerText ? true : undefined}
+                  aria-describedby={errors.headerText ? "customize-header-error" : undefined}
+                />
+                <FieldError id="customize-header-error" message={errors.headerText} />
+              </div>
+            </FormSection>
+
+            <FormSection title="Branding">
+              {/* A checkbox styled as a switch: same semantics, keyboard and label. */}
+              <label className="flex cursor-pointer items-center justify-between gap-4 text-sm font-medium">
+                <span>Show the &ldquo;Powered by {APP_NAME}&rdquo; badge</span>
+                <input
+                  type="checkbox"
+                  checked={draft.showBadge}
+                  onChange={(e) => set("showBadge", e.target.checked)}
+                  className="peer sr-only"
+                />
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "relative h-6 w-10 shrink-0 rounded-pill border transition-colors",
+                    "peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring",
+                    "after:absolute after:top-0.5 after:left-0.5 after:size-4.5 after:rounded-pill after:shadow-glass after:motion-safe:transition-transform",
+                    draft.showBadge
+                      ? "border-transparent bg-primary after:translate-x-4 after:bg-primary-foreground"
+                      : "border-border-strong bg-surface after:bg-foreground/70",
+                  )}
+                />
+              </label>
+            </FormSection>
           </fieldset>
 
           <FormError message={status?.kind === "error" ? status.message : null} />
@@ -224,15 +242,30 @@ export function CustomizeForm({
             </p>
           ) : null}
 
-          <div className="flex justify-end">
+          <div className="flex items-center justify-between gap-3 border-t border-border pt-4">
+            <p className="text-xs text-muted">
+              {locked ? "Pro only" : dirty ? "You have unsaved changes." : "All changes saved."}
+            </p>
             <Button type="submit" disabled={locked || saving || !dirty || !valid}>
               {saving ? "Saving…" : "Save changes"}
             </Button>
           </div>
         </Panel>
 
-        <WidgetPreview config={preview} />
+        <div className="lg:sticky lg:top-6">
+          <WidgetPreview config={preview} />
+        </div>
       </div>
+    </div>
+  );
+}
+
+/** A titled group of fields inside the form (a div, so the outer fieldset still disables them). */
+function FormSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-4 border-t border-border pt-5 first:border-t-0 first:pt-0">
+      <h3 className="text-xs font-medium tracking-wide text-muted uppercase">{title}</h3>
+      {children}
     </div>
   );
 }
@@ -267,7 +300,8 @@ function ChoiceGroup<T extends string>({
       <div
         className={cn(
           "grid gap-2",
-          options.length === 3 ? "grid-cols-3" : "grid-cols-2 sm:grid-cols-4",
+          // Four corners as a 2×2 grid, like the corners themselves; three choices in a row.
+          options.length === 3 ? "grid-cols-3" : "grid-cols-2",
         )}
       >
         {options.map((option) => (

@@ -168,15 +168,56 @@ describe("POST /api/projects/:id/knowledge", () => {
     expect(service.storage.removed).toEqual([`${PROJECT_ID}/old.pdf`]);
   });
 
-  it("logs (and doesn't fail on) reclaimed files Storage can't delete", async () => {
-    const service = fakeClient(() => ok(sourceRow()), reserved(true, [`${PROJECT_ID}/old.pdf`]));
+  it("queues reclaimed files Storage can't delete in storage_cleanup, and still answers 201", async () => {
+    const service = fakeClient(
+      (q) =>
+        q.table === "storage_cleanup" ? ok(q.kind === "select" ? [] : null) : ok(sourceRow()),
+      reserved(true, [`${PROJECT_ID}/old.pdf`]),
+    );
     service.storage.failRemove = true;
     clients.service = service.client;
     expect((await paste.POST(jsonRequest(body), params(PROJECT_ID))).status).toBe(201);
-    expect(console.error).toHaveBeenCalledWith(
-      "Knowledge files not deleted",
-      expect.objectContaining({ keys: [`${PROJECT_ID}/old.pdf`] }),
+    const upsert = service.queries.find(
+      (q) => q.table === "storage_cleanup" && q.kind === "upsert",
     );
+    expect(upsert?.ops[0]).toEqual([
+      "upsert",
+      [
+        expect.objectContaining({
+          bucket: "knowledge",
+          key: `${PROJECT_ID}/old.pdf`,
+          last_error: "Error (503)",
+        }),
+      ],
+      { onConflict: "key" },
+    ]);
+  });
+
+  it("retries an earlier queued delete and removes its row once Storage deletes the file", async () => {
+    const queued = { id: "c1", bucket: "knowledge", key: `${PROJECT_ID}/orphan.pdf`, attempts: 2 };
+    const service = fakeClient(
+      (q) =>
+        q.table === "storage_cleanup" ? ok(q.kind === "select" ? [queued] : null) : ok(sourceRow()),
+      reserved(true),
+    );
+    clients.service = service.client;
+    expect((await paste.POST(jsonRequest(body), params(PROJECT_ID))).status).toBe(201);
+    expect(service.storage.removed).toEqual([queued.key]);
+    const cleanupDelete = service.queries.find(
+      (q) => q.table === "storage_cleanup" && q.kind === "delete",
+    );
+    expect(cleanupDelete?.eq).toEqual({ id: "c1" });
+  });
+
+  it("answers the same when the cleanup retry itself fails", async () => {
+    const service = fakeClient(
+      (q) => (q.table === "storage_cleanup" ? fail("cleanup table down") : ok(sourceRow())),
+      reserved(true),
+    );
+    clients.service = service.client;
+    const response = await paste.POST(jsonRequest(body), params(PROJECT_ID));
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({ source: { id: SOURCE_ID } });
   });
 
   it("gives the slot back when the source can't be read after reserving", async () => {
@@ -528,13 +569,69 @@ describe("DELETE /api/knowledge/:id", () => {
     expect(service.queries.find((q) => q.kind === "delete")?.eq).toEqual({ id: SOURCE_ID });
   });
 
-  it("keeps the source when Storage can't delete its file, so the owner can retry", async () => {
+  it("deletes the source anyway and queues its file when Storage can't delete it", async () => {
     clients.owner = fakeClient(() => ok({ id: SOURCE_ID, storage_key: KEY })).client;
-    const service = fakeClient(() => ok(null));
+    const service = fakeClient((q) =>
+      q.table === "storage_cleanup" && q.kind === "select" ? ok([]) : ok(null),
+    );
+    service.storage.failRemove = true;
+    clients.service = service.client;
+    const response = await remove.DELETE(del(), params(SOURCE_ID));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ id: SOURCE_ID });
+    const upsert = service.queries.find(
+      (q) => q.table === "storage_cleanup" && q.kind === "upsert",
+    );
+    expect(upsert?.ops[0]?.[1]).toEqual([
+      expect.objectContaining({ bucket: "knowledge", key: KEY }),
+    ]);
+    const sourceDelete = service.queries.find(
+      (q) => q.table === "knowledge_sources" && q.kind === "delete",
+    );
+    expect(sourceDelete?.eq).toEqual({ id: SOURCE_ID });
+  });
+
+  it("keeps the source (500) when Storage fails and the key can't be queued either", async () => {
+    clients.owner = fakeClient(() => ok({ id: SOURCE_ID, storage_key: KEY })).client;
+    const service = fakeClient((q) =>
+      q.table === "storage_cleanup"
+        ? q.kind === "select"
+          ? ok([])
+          : fail("cleanup table down")
+        : ok(null),
+    );
     service.storage.failRemove = true;
     clients.service = service.client;
     expect((await remove.DELETE(del(), params(SOURCE_ID))).status).toBe(500);
-    expect(service.queries.some((q) => q.kind === "delete")).toBe(false);
+    expect(
+      service.queries.some((q) => q.table === "knowledge_sources" && q.kind === "delete"),
+    ).toBe(false);
+  });
+
+  it("retries earlier queued deletes after the ownership check", async () => {
+    const queued = { id: "c9", bucket: "knowledge", key: `${PROJECT_ID}/orphan.txt`, attempts: 0 };
+    clients.owner = fakeClient(() => ok({ id: SOURCE_ID, storage_key: KEY })).client;
+    const service = fakeClient((q) =>
+      q.table === "storage_cleanup" && q.kind === "select" ? ok([queued]) : ok(null),
+    );
+    clients.service = service.client;
+    expect((await remove.DELETE(del(), params(SOURCE_ID))).status).toBe(200);
+    expect(service.storage.removed.sort()).toEqual([KEY, queued.key].sort());
+    expect(
+      service.queries.find((q) => q.table === "storage_cleanup" && q.kind === "delete")?.eq,
+    ).toEqual({ id: "c9" });
+  });
+
+  it("answers the same when the cleanup retry itself fails", async () => {
+    clients.owner = fakeClient(() => ok({ id: SOURCE_ID, storage_key: KEY })).client;
+    const service = fakeClient((q) =>
+      q.table === "storage_cleanup" ? fail("cleanup table down") : ok(null),
+    );
+    clients.service = service.client;
+    const response = await remove.DELETE(del(), params(SOURCE_ID));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ id: SOURCE_ID });
+    expect(service.storage.removed).toEqual([KEY]);
   });
 
   it("deletes pasted text without touching Storage", async () => {

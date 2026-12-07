@@ -214,6 +214,37 @@ export type Database = {
           },
         ]
       }
+      storage_cleanup: {
+        Row: {
+          attempts: number
+          bucket: string
+          created_at: string
+          id: string
+          key: string
+          last_error: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          bucket: string
+          created_at?: string
+          id?: string
+          key: string
+          last_error?: string | null
+          updated_at?: string
+        }
+        Update: {
+          attempts?: number
+          bucket?: string
+          created_at?: string
+          id?: string
+          key?: string
+          last_error?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       widget_configs: {
         Row: {
           animation: string

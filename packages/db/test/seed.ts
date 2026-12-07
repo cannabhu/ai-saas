@@ -15,6 +15,9 @@ export const TABLES = [
 ] as const;
 export type Table = (typeof TABLES)[number];
 
+/** Server-only tables with no owner data (no owner rows to seed). */
+export const SYSTEM_TABLES = ["storage_cleanup"] as const;
+
 export interface SeededOwner {
   projectId: string;
   sourceId: string;
@@ -81,5 +84,7 @@ export async function countAll(db: TestDb): Promise<Record<Table, number>> {
 
 /** Empties every table (as the superuser), so one database can serve a whole test file. */
 export async function resetData(db: TestDb): Promise<void> {
-  await db.pg.exec(`truncate ${TABLES.map((t) => `public.${t}`).join(", ")} cascade`);
+  await db.pg.exec(
+    `truncate ${[...TABLES, ...SYSTEM_TABLES].map((t) => `public.${t}`).join(", ")} cascade`,
+  );
 }

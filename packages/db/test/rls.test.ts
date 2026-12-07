@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestDb } from "../supabase-pglite";
 import type { TestDb } from "../supabase-pglite";
-import { OWNER_A, OWNER_B, TABLES, seedOwner } from "./seed";
+import { OWNER_A, OWNER_B, SYSTEM_TABLES, TABLES, seedOwner } from "./seed";
 import type { SeededOwner } from "./seed";
 
 let db: TestDb;
@@ -42,12 +42,12 @@ describe("schema", () => {
        join pg_namespace n on n.oid = c.relnamespace
        where n.nspname = 'public' and c.relkind = 'r'`,
     );
-    expect(rows.map((r) => r.relname).sort()).toEqual([...TABLES].sort());
+    expect(rows.map((r) => r.relname).sort()).toEqual([...TABLES, ...SYSTEM_TABLES].sort());
     for (const row of rows) expect(row.relrowsecurity, row.relname).toBe(true);
   });
 
   it("revokes TRUNCATE from every API role on every table", async () => {
-    for (const table of TABLES) {
+    for (const table of [...TABLES, ...SYSTEM_TABLES]) {
       for (const role of ["anon", "authenticated", "service_role"]) {
         const { rows } = await db.pg.query<{ ok: boolean }>(
           "select has_table_privilege($1, $2, 'TRUNCATE') as ok",

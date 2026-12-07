@@ -1,13 +1,15 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { APP_NAME } from "@askwell/shared";
-import HomePage, { metadata } from "../app/page";
+vi.mock("server-only", () => ({}));
+vi.mock("next/server", () => ({ connection: async () => {} }));
+const { default: HomePage, metadata } = await import("../app/page");
 
 afterEach(cleanup);
 
 describe("home page", () => {
-  it("renders all six sections", () => {
-    render(<HomePage />);
+  it("renders all six sections", async () => {
+    render(await HomePage());
     expect(screen.getByRole("heading", { level: 1 })).toBeTruthy();
     for (const name of [
       "Live on your site in minutes",
@@ -21,13 +23,13 @@ describe("home page", () => {
     expect(screen.getByRole("contentinfo")).toBeTruthy();
   });
 
-  it("uses the dark theme", () => {
-    const { container } = render(<HomePage />);
+  it("uses the dark theme", async () => {
+    const { container } = render(await HomePage());
     expect((container.firstElementChild as HTMLElement).classList.contains("dark")).toBe(true);
   });
 
-  it("reads the app name from packages/shared", () => {
-    render(<HomePage />);
+  it("reads the app name from packages/shared", async () => {
+    render(await HomePage());
     expect(String(metadata.title)).toContain(APP_NAME);
     expect(screen.getAllByText(APP_NAME).length).toBeGreaterThan(0);
   });

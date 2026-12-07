@@ -4,9 +4,9 @@ import { Reveal } from "../motion";
 import { Section } from "./section";
 
 /**
- * PHASE 6: replace <WidgetMock /> with the real widget (a project about the app
- * itself, per project.md §6.1). Everything inside is a static picture: no
- * inputs, no handlers, hidden from assistive tech except for its label.
+ * A static picture of the widget: no inputs, no handlers, hidden from assistive tech
+ * except for its label. The demo section shows it alone when the landing has no widget
+ * key, and beside the "try it" note when the real widget runs (project.md §6.1).
  */
 function WidgetMock() {
   return (
@@ -53,7 +53,79 @@ function WidgetMock() {
   );
 }
 
-export function LiveDemo() {
+/** Questions to try on the real widget; its knowledge is docs/landing-knowledge.md. */
+export const SAMPLE_QUESTIONS = [
+  "How much is Pro?",
+  "How do I add it to my site?",
+  "What files can I upload?",
+] as const;
+
+function TryIt() {
+  return (
+    <div data-testid="try-the-widget" className="flex flex-col gap-4">
+      <p className="inline-flex items-center gap-2 self-start rounded-pill border border-border px-2.5 py-0.5 text-[11px] text-muted">
+        <span aria-hidden="true" className="size-1.5 rounded-pill bg-accent" />
+        Live
+      </p>
+      <h3 className="text-xl font-semibold tracking-tight sm:text-2xl">
+        Try it: the chat button in the corner
+      </h3>
+      <p className="text-muted">
+        That button is the real {APP_NAME} widget, answering from what we told it about {APP_NAME}.
+        It&rsquo;s the same script tag you paste into your site.
+      </p>
+      <div>
+        <p className="text-sm font-medium">Ask it, for example:</p>
+        <ul className="mt-2 flex flex-col gap-2 text-sm">
+          {SAMPLE_QUESTIONS.map((question) => (
+            <li
+              key={question}
+              className="self-start rounded-panel rounded-bl-sm border border-border bg-surface px-3 py-2"
+            >
+              &ldquo;{question}&rdquo;
+            </li>
+          ))}
+        </ul>
+      </div>
+      <p className="flex items-center gap-2 text-sm text-muted">
+        Bottom right of this page
+        <span aria-hidden="true" className="motion-safe:animate-bounce">
+          ↘
+        </span>
+      </p>
+    </div>
+  );
+}
+
+type LiveDemoProps = {
+  /** True when the real widget runs on this page (LANDING_WIDGET_KEY is set). */
+  live?: boolean;
+};
+
+export function LiveDemo({ live = false }: LiveDemoProps) {
+  if (live) {
+    return (
+      <Section
+        id="demo"
+        eyebrow="Demo"
+        title="What your visitors see"
+        intro="A chat button in the corner of your site. Click it, ask a question, get an answer from your content."
+      >
+        <Reveal>
+          <Panel className="grid items-center gap-10 overflow-hidden px-4 py-8 sm:px-10 sm:py-12 lg:grid-cols-2">
+            <TryIt />
+            <div className="relative">
+              <p className="mb-4 inline-block rounded-pill border border-border px-2.5 py-0.5 text-[11px] text-muted">
+                Preview
+              </p>
+              <WidgetMock />
+            </div>
+          </Panel>
+        </Reveal>
+      </Section>
+    );
+  }
+
   return (
     <Section
       id="demo"

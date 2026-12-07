@@ -1,7 +1,8 @@
 export { LandingHeader } from "./header";
 export { Hero } from "./hero";
 export { HowItWorks } from "./how-it-works";
-export { LiveDemo } from "./demo-mock";
+export { LiveDemo, SAMPLE_QUESTIONS } from "./demo-mock";
+export { LandingWidget, WIDGET_HOST_SELECTOR } from "./landing-widget";
 export { Pricing } from "./pricing";
 export { InstallSnippet, sampleSnippet } from "./install-snippet";
 export { LandingFooter } from "./footer";

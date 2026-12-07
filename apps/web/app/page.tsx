@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { APP_NAME } from "@askwell/shared";
 import {
   Hero,
@@ -6,10 +7,12 @@ import {
   InstallSnippet,
   LandingFooter,
   LandingHeader,
+  LandingWidget,
   LiveDemo,
   Pricing,
 } from "../components/landing";
 import { BackToTop } from "../components/motion";
+import { landingWidgetKey } from "../lib/landing/widget-key";
 
 export const metadata: Metadata = {
   title: `${APP_NAME}: AI support chat for any website`,
@@ -19,7 +22,12 @@ export const metadata: Metadata = {
 /** Where the sample snippet says the widget is served from. */
 const APP_ORIGIN = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") || "https://your-app-url";
 
-export default function HomePage() {
+export default async function HomePage() {
+  // Read LANDING_WIDGET_KEY per request (it's per-environment server config), so the
+  // page renders on demand rather than baking the key in at build time.
+  await connection();
+  const widgetKey = landingWidgetKey();
+
   return (
     <div className="dark relative min-h-screen overflow-x-clip bg-background text-foreground">
       <div
@@ -30,12 +38,13 @@ export default function HomePage() {
       <main className="relative">
         <Hero />
         <HowItWorks />
-        <LiveDemo />
+        <LiveDemo live={widgetKey !== null} />
         <Pricing />
         <InstallSnippet origin={APP_ORIGIN} />
       </main>
       <LandingFooter />
       <BackToTop />
+      {widgetKey ? <LandingWidget widgetKey={widgetKey} /> : null}
     </div>
   );
 }

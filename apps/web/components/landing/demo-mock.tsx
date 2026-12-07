@@ -1,6 +1,6 @@
 import { APP_NAME, DEFAULT_WIDGET_CONFIG, PLAN_LIMITS } from "@askwell/shared";
 import { Panel } from "../ui";
-import { Reveal } from "./reveal";
+import { Reveal } from "../motion";
 import { Section } from "./section";
 
 /**

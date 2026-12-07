@@ -22,8 +22,9 @@ export const AFTER_CHECKOUT_PATH = `${BILLING_PATH}?upgrade=pending`;
  */
 export const CLERK_APPEARANCE = {
   variables: {
-    colorPrimary: "var(--aw-primary)",
-    colorPrimaryForeground: "var(--aw-primary-foreground)",
+    // Subscribe is a primary button: the accent with near-black text, like ours (UPD-T05).
+    colorPrimary: "var(--aw-accent)",
+    colorPrimaryForeground: "var(--aw-accent-foreground)",
     colorForeground: "var(--aw-foreground)",
     colorMutedForeground: "var(--aw-muted)",
     colorBackground: "var(--aw-glass-strong)",

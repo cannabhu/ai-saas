@@ -17,6 +17,8 @@ export {
 } from "./reserve";
 export {
   CLEANUP_BATCH_SIZE,
+  CLEANUP_BUDGET_MS,
+  CLEANUP_LEASE_SECONDS,
   CLEANUP_MAX_ATTEMPTS,
   cleanupErrorLabel,
   queueStorageCleanup,

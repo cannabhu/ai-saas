@@ -170,8 +170,7 @@ describe("POST /api/projects/:id/knowledge", () => {
 
   it("queues reclaimed files Storage can't delete in storage_cleanup, and still answers 201", async () => {
     const service = fakeClient(
-      (q) =>
-        q.table === "storage_cleanup" ? ok(q.kind === "select" ? [] : null) : ok(sourceRow()),
+      (q) => (q.table === "storage_cleanup" ? ok(null) : ok(sourceRow())),
       reserved(true, [`${PROJECT_ID}/old.pdf`]),
     );
     service.storage.failRemove = true;
@@ -196,9 +195,9 @@ describe("POST /api/projects/:id/knowledge", () => {
   it("retries an earlier queued delete and removes its row once Storage deletes the file", async () => {
     const queued = { id: "c1", bucket: "knowledge", key: `${PROJECT_ID}/orphan.pdf`, attempts: 2 };
     const service = fakeClient(
-      (q) =>
-        q.table === "storage_cleanup" ? ok(q.kind === "select" ? [queued] : null) : ok(sourceRow()),
+      (q) => (q.table === "storage_cleanup" ? ok(null) : ok(sourceRow())),
       reserved(true),
+      () => ok([queued]),
     );
     clients.service = service.client;
     expect((await paste.POST(jsonRequest(body), params(PROJECT_ID))).status).toBe(201);
@@ -213,6 +212,7 @@ describe("POST /api/projects/:id/knowledge", () => {
     const service = fakeClient(
       (q) => (q.table === "storage_cleanup" ? fail("cleanup table down") : ok(sourceRow())),
       reserved(true),
+      () => fail("cleanup table down"),
     );
     clients.service = service.client;
     const response = await paste.POST(jsonRequest(body), params(PROJECT_ID));
@@ -571,9 +571,7 @@ describe("DELETE /api/knowledge/:id", () => {
 
   it("deletes the source anyway and queues its file when Storage can't delete it", async () => {
     clients.owner = fakeClient(() => ok({ id: SOURCE_ID, storage_key: KEY })).client;
-    const service = fakeClient((q) =>
-      q.table === "storage_cleanup" && q.kind === "select" ? ok([]) : ok(null),
-    );
+    const service = fakeClient(() => ok(null));
     service.storage.failRemove = true;
     clients.service = service.client;
     const response = await remove.DELETE(del(), params(SOURCE_ID));
@@ -594,11 +592,7 @@ describe("DELETE /api/knowledge/:id", () => {
   it("keeps the source (500) when Storage fails and the key can't be queued either", async () => {
     clients.owner = fakeClient(() => ok({ id: SOURCE_ID, storage_key: KEY })).client;
     const service = fakeClient((q) =>
-      q.table === "storage_cleanup"
-        ? q.kind === "select"
-          ? ok([])
-          : fail("cleanup table down")
-        : ok(null),
+      q.table === "storage_cleanup" ? fail("cleanup table down") : ok(null),
     );
     service.storage.failRemove = true;
     clients.service = service.client;
@@ -611,12 +605,15 @@ describe("DELETE /api/knowledge/:id", () => {
   it("retries earlier queued deletes after the ownership check", async () => {
     const queued = { id: "c9", bucket: "knowledge", key: `${PROJECT_ID}/orphan.txt`, attempts: 0 };
     clients.owner = fakeClient(() => ok({ id: SOURCE_ID, storage_key: KEY })).client;
-    const service = fakeClient((q) =>
-      q.table === "storage_cleanup" && q.kind === "select" ? ok([queued]) : ok(null),
+    const service = fakeClient(
+      () => ok(null),
+      () => ok(null),
+      () => ok([queued]),
     );
     clients.service = service.client;
     expect((await remove.DELETE(del(), params(SOURCE_ID))).status).toBe(200);
     expect(service.storage.removed.sort()).toEqual([KEY, queued.key].sort());
+    expect(service.claimCalls).toEqual([{ p_limit: 10, p_max_attempts: 10, p_lease_seconds: 60 }]);
     expect(
       service.queries.find((q) => q.table === "storage_cleanup" && q.kind === "delete")?.eq,
     ).toEqual({ id: "c9" });
@@ -624,8 +621,10 @@ describe("DELETE /api/knowledge/:id", () => {
 
   it("answers the same when the cleanup retry itself fails", async () => {
     clients.owner = fakeClient(() => ok({ id: SOURCE_ID, storage_key: KEY })).client;
-    const service = fakeClient((q) =>
-      q.table === "storage_cleanup" ? fail("cleanup table down") : ok(null),
+    const service = fakeClient(
+      (q) => (q.table === "storage_cleanup" ? fail("cleanup table down") : ok(null)),
+      () => ok(null),
+      () => fail("cleanup table down"),
     );
     clients.service = service.client;
     const response = await remove.DELETE(del(), params(SOURCE_ID));
@@ -649,6 +648,7 @@ describe("DELETE /api/knowledge/:id", () => {
     const response = await remove.DELETE(del(), params(SOURCE_ID));
     expect(response.status).toBe(404);
     expect(service.queries).toEqual([]);
+    expect(service.claimCalls).toEqual([]);
     expect(service.storage.removed).toEqual([]);
   });
 

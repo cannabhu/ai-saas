@@ -289,6 +289,19 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      claim_storage_cleanup: {
+        Args: {
+          p_lease_seconds: number
+          p_limit: number
+          p_max_attempts: number
+        }
+        Returns: {
+          attempts: number
+          bucket: string
+          id: string
+          key: string
+        }[]
+      }
       consume_message: {
         Args: { p_monthly_limit: number; p_project_id: string }
         Returns: {

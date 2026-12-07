@@ -121,3 +121,94 @@ describe("API roles can't reach it", () => {
     );
   });
 });
+
+describe("claim_storage_cleanup", () => {
+  type Claimed = { id: string; bucket: string; key: string; attempts: number };
+  const claim = (limit = 10, maxAttempts = 10, leaseSeconds = 60) =>
+    db.asService<Claimed>("select * from public.claim_storage_cleanup($1, $2, $3)", [
+      limit,
+      maxAttempts,
+      leaseSeconds,
+    ]);
+  const row = async (key: string) =>
+    (
+      await db.pg.query<{ attempts: number; updated_at: string }>(
+        "select attempts, updated_at::text from public.storage_cleanup where key = $1",
+        [key],
+      )
+    ).rows[0];
+  /** Moves a row's last claim back in time, past (or within) the lease. */
+  const claimedSecondsAgo = (key: string, seconds: number) =>
+    db.pg.query(
+      "update public.storage_cleanup set updated_at = now() - make_interval(secs => $2) where key = $1",
+      [key, seconds],
+    );
+
+  it("claims a new row at once and counts the attempt in the database", async () => {
+    const { rows } = await claim();
+    expect(rows).toEqual([
+      expect.objectContaining({ bucket: "knowledge", key: "p/s/file.pdf", attempts: 1 }),
+    ]);
+    expect((await row("p/s/file.pdf"))?.attempts).toBe(1);
+  });
+
+  it("doesn't claim a row again within its lease, so two requests never take the same row", async () => {
+    expect((await claim()).rows).toHaveLength(1);
+    expect((await claim()).rows).toEqual([]);
+    await claimedSecondsAgo("p/s/file.pdf", 61);
+    expect((await claim()).rows).toEqual([expect.objectContaining({ attempts: 2 })]);
+  });
+
+  it("increments from the stored count, not a caller's snapshot", async () => {
+    await db.pg.query("update public.storage_cleanup set attempts = 8");
+    await claimedSecondsAgo("p/s/file.pdf", 120);
+    expect((await claim()).rows[0]?.attempts).toBe(9);
+    await claimedSecondsAgo("p/s/file.pdf", 120);
+    expect((await claim()).rows[0]?.attempts).toBe(10);
+  });
+
+  it("stops at the cap and keeps the row", async () => {
+    await db.pg.query("update public.storage_cleanup set attempts = 10");
+    await claimedSecondsAgo("p/s/file.pdf", 120);
+    expect((await claim()).rows).toEqual([]);
+    expect((await row("p/s/file.pdf"))?.attempts).toBe(10);
+  });
+
+  it("takes the oldest rows first, up to the limit", async () => {
+    await db.asService(
+      `insert into public.storage_cleanup (bucket, key, created_at) values
+        ('knowledge', 'newer', now() + interval '1 minute'),
+        ('knowledge', 'older', now() - interval '1 day')`,
+    );
+    expect((await claim(2)).rows.map((r) => r.key)).toEqual(["older", "p/s/file.pdf"]);
+  });
+
+  it("rejects negative or null limits", async () => {
+    await expect(claim(-1)).rejects.toThrow(/non-negative/);
+    await expect(
+      db.asService("select * from public.claim_storage_cleanup(null, 10, 60)"),
+    ).rejects.toThrow(/non-negative/);
+  });
+
+  it("only service_role may execute it", async () => {
+    const fn = "public.claim_storage_cleanup(integer, integer, integer)";
+    for (const [role, ok] of [
+      ["service_role", true],
+      ["authenticated", false],
+      ["anon", false],
+      ["public", false],
+    ] as const) {
+      const { rows } = await db.pg.query<{ ok: boolean }>(
+        "select has_function_privilege($1, $2, 'EXECUTE') as ok",
+        [role, fn],
+      );
+      expect(rows[0]?.ok, role).toBe(ok);
+    }
+    await expect(
+      db.asOwner(OWNER_A, "select * from public.claim_storage_cleanup(10, 10, 60)"),
+    ).rejects.toThrow(/permission denied/);
+    await expect(
+      db.asAnon("select * from public.claim_storage_cleanup(10, 10, 60)"),
+    ).rejects.toThrow(/permission denied/);
+  });
+});

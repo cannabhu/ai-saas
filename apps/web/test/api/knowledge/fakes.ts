@@ -60,13 +60,20 @@ const missingObject = () =>
 const storageDown = () =>
   Object.assign(new Error("storage down"), { status: 503, statusCode: "503" });
 
-/** A Supabase client fake (tables, rpc and Storage) driven by `respond`. */
+/**
+ * A Supabase client fake (tables, rpc and Storage) driven by `respond`. `rpcResult`
+ * answers every rpc but claim_storage_cleanup, which `claimResult` answers (no rows
+ * queued by default).
+ */
 export function fakeClient(
   respond: Responder,
   rpcResult: () => Result = () => ({ data: null, error: null }),
+  claimResult: () => Result = () => ({ data: [], error: null }),
 ) {
   const queries: Query[] = [];
+  /** Every rpc but claim_storage_cleanup, which goes to `claimCalls`. */
   const rpcCalls: [string, Record<string, unknown>][] = [];
+  const claimCalls: Record<string, unknown>[] = [];
   const storage: StorageState = {
     files: new Map(),
     removed: [],
@@ -79,6 +86,10 @@ export function fakeClient(
   const client = {
     from: vi.fn((table: string) => fakeQuery(table, respond, queries)),
     rpc: vi.fn(async (fn: string, args: Record<string, unknown>) => {
+      if (fn === "claim_storage_cleanup") {
+        claimCalls.push(args);
+        return claimResult();
+      }
       rpcCalls.push([fn, args]);
       return rpcResult();
     }),
@@ -119,7 +130,7 @@ export function fakeClient(
       }),
     },
   };
-  return { client, queries, rpcCalls, storage };
+  return { client, queries, rpcCalls, claimCalls, storage };
 }
 
 export const PROJECT_ID = "3f1c2b6e-8a4d-4c1e-9b7a-2d5e6f708192";

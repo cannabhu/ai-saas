@@ -3,14 +3,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { APP_NAME } from "@askwell/shared";
 import DashboardLayout from "../../app/dashboard/layout";
-import { NAV_ITEMS, isActive, type NavItem } from "../../components/dashboard/nav-items";
 
 const pathname = vi.hoisted(() => ({ value: "/dashboard" }));
 vi.mock("next/navigation", () => ({ usePathname: () => pathname.value, redirect: vi.fn() }));
 vi.mock("server-only", () => ({}));
+const themeCookie = vi.hoisted(() => ({ value: undefined as string | undefined }));
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: (name: string) =>
+      name === "aw-theme" && themeCookie.value ? { value: themeCookie.value } : undefined,
+  }),
+}));
 const clerkProvider = vi.hoisted(() => vi.fn());
 vi.mock("@clerk/nextjs", () => ({
-  UserButton: () => null,
+  UserButton: () => <button type="button">Account</button>,
+  useUser: () => ({
+    user: { fullName: "Ada Owner", primaryEmailAddress: { emailAddress: "ada@example.com" } },
+  }),
   ClerkProvider: (props: { children: ReactNode }) => {
     clerkProvider(props);
     return <div data-testid="clerk-provider">{props.children}</div>;
@@ -21,27 +30,24 @@ vi.mock("../../lib/accounts/ensure-account", () => ({
   ensureAccount: vi.fn(async () => ({ clerkUserId: "user_1", plan: "free", createdAt: "x" })),
 }));
 
-const LABELS = [
-  "Projects",
-  "Knowledge",
-  "Conversations",
-  "Customize",
-  "Install",
-  "Usage",
-  "Billing",
-];
+const LABELS = ["Projects", "Billing"];
 
 const PROJECT_ID = "3f1c2b6e-8a4d-4c1e-9b7a-2d5e6f708192";
 
 beforeEach(() => {
   pathname.value = "/dashboard";
+  themeCookie.value = undefined;
   // The switcher loads the project list from the API.
   vi.stubGlobal(
     "fetch",
     vi.fn(async () => Response.json({ projects: [] })),
   );
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  delete document.documentElement.dataset.theme;
+  document.cookie = "aw-theme=; Path=/; Max-Age=0";
+});
 
 async function renderLayout() {
   return render(await DashboardLayout({ children: <p>page content</p> }));
@@ -70,95 +76,103 @@ describe("dashboard layout", () => {
     expect(screen.getByText("page content")).toBeTruthy();
   });
 
-  it("lists every nav item in order", async () => {
-    await renderLayout();
-    const nav = screen.getByRole("navigation", { name: "Dashboard" });
-    const items = within(nav)
-      .getAllByRole("listitem")
-      .map((li) => li.textContent?.replace("Soon", ""));
-    expect(items).toEqual(LABELS);
-  });
-
-  it("links every section; with no project selected per-project links go to /dashboard", async () => {
+  it("lists only Projects and Billing in the sidebar", async () => {
     await renderLayout();
     const nav = screen.getByRole("navigation", { name: "Dashboard" });
     const links = within(nav).getAllByRole("link");
     expect(links.map((l) => [l.textContent, l.getAttribute("href")])).toEqual([
       ["Projects", "/dashboard"],
-      ["Knowledge", "/dashboard"],
-      ["Conversations", "/dashboard"],
-      ["Customize", "/dashboard"],
-      ["Install", "/dashboard"],
-      ["Usage", "/dashboard/usage"],
       ["Billing", "/dashboard/billing"],
     ]);
     expect(links[0]?.getAttribute("aria-current")).toBe("page");
     expect(links[1]?.getAttribute("aria-current")).toBeNull();
-    expect(links[2]?.getAttribute("aria-current")).toBeNull();
-    expect(links[3]?.getAttribute("aria-current")).toBeNull();
-    expect(links[4]?.getAttribute("aria-current")).toBeNull();
+    for (const gone of ["Knowledge", "Conversations", "Customize", "Install", "Usage"]) {
+      expect(within(nav).queryByText(gone)).toBeNull();
+    }
   });
 
-  it("points per-project links at the current project", async () => {
+  it("keeps Projects active inside a project", async () => {
     pathname.value = `/dashboard/projects/${PROJECT_ID}/install`;
     await renderLayout();
     const nav = screen.getByRole("navigation", { name: "Dashboard" });
-    const install = within(nav).getByRole("link", { name: "Install" });
-    expect(install.getAttribute("href")).toBe(`/dashboard/projects/${PROJECT_ID}/install`);
-    expect(install.getAttribute("aria-current")).toBe("page");
-    expect(
-      within(nav).getByRole("link", { name: "Projects" }).getAttribute("aria-current"),
-    ).toBeNull();
-  });
-
-  it("links Customize to the current project and Billing to its page, with no Soon tag left", async () => {
-    pathname.value = `/dashboard/projects/${PROJECT_ID}/customize`;
-    await renderLayout();
-    const nav = screen.getByRole("navigation", { name: "Dashboard" });
-    const customize = within(nav).getByRole("link", { name: "Customize" });
-    expect(customize.getAttribute("href")).toBe(`/dashboard/projects/${PROJECT_ID}/customize`);
-    expect(customize.getAttribute("aria-current")).toBe("page");
-    expect(within(nav).getByRole("link", { name: "Billing" }).getAttribute("href")).toBe(
-      "/dashboard/billing",
+    expect(within(nav).getByRole("link", { name: "Projects" }).getAttribute("aria-current")).toBe(
+      "page",
     );
-    expect(nav.textContent).not.toContain("Soon");
-    expect(nav.querySelector('[aria-disabled="true"]')).toBeNull();
   });
 
-  it("shows the project switcher in the header", async () => {
+  it("shows the project switcher in the header, and no account button there", async () => {
     const { container } = await renderLayout();
     const header = container.querySelector("header");
     expect(header?.textContent).toContain("Select a project");
+    expect(header?.querySelector('[data-slot="user-menu"]')).toBeNull();
   });
 
-  it("leaves a slot in the header for the user menu", async () => {
+  it("pins the theme toggle and the account (name and email) at the bottom of the sidebar", async () => {
     const { container } = await renderLayout();
-    expect(container.querySelector('header [data-slot="user-menu"]')).not.toBeNull();
+    const aside = container.querySelector("aside");
+    if (!aside) throw new Error("no sidebar");
+    const toggle = within(aside).getByRole("button", { name: "Switch to light theme" });
+    const menu = aside.querySelector('[data-slot="user-menu"]');
+    expect(menu?.textContent).toContain("Ada Owner");
+    expect(menu?.textContent).toContain("ada@example.com");
+    const nav = within(aside).getByRole("navigation", { name: "Dashboard" });
+    // Document order: nav, then toggle, then the account.
+    expect(nav.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      toggle.compareDocumentPosition(menu as Node) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
-  it("opens and closes the mobile drawer with the same nav", async () => {
+  it("opens the mobile drawer with the same nav, the toggle and the account; Escape closes it", async () => {
     await renderLayout();
     fireEvent.click(screen.getByRole("button", { name: "Open menu" }));
     const drawer = screen.getByRole("dialog", { name: "Menu" });
-    expect(within(drawer).getAllByRole("listitem")).toHaveLength(LABELS.length);
-    expect(within(drawer).getAllByRole("link", { name: "Projects" })).toHaveLength(1);
-    expect(within(drawer).getAllByRole("link", { name: "Install" })).toHaveLength(1);
+    expect(
+      within(drawer)
+        .getAllByRole("link")
+        .map((l) => l.textContent),
+    ).toEqual([
+      expect.any(String), // the brand
+      ...LABELS,
+    ]);
+    expect(within(drawer).getByRole("button", { name: "Switch to light theme" })).toBeTruthy();
+    expect(drawer.querySelector('[data-slot="user-menu"]')?.textContent).toContain("Ada Owner");
 
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
 
-describe("isActive", () => {
-  const [projects] = NAV_ITEMS as [NavItem];
-  const conversations = NAV_ITEMS.find((i) => i.label === "Conversations") as NavItem;
-  it("matches the dashboard home and a project's own page only", () => {
-    expect(isActive(projects, "/dashboard")).toBe(true);
-    expect(isActive(projects, "/dashboard/projects/abc")).toBe(true);
-    expect(isActive(projects, "/dashboard/billing")).toBe(false);
-    expect(isActive(projects, null)).toBe(false);
+describe("dashboard theme", () => {
+  const themed = (container: HTMLElement) =>
+    container.querySelector("[data-theme]")?.getAttribute("data-theme");
+
+  it("is dark with no cookie: on the full-height wrapper and on <html>, with no inline script", async () => {
+    const { container } = await renderLayout();
+    expect(themed(container)).toBe("dark");
+    expect(container.querySelector("[data-theme]")?.className).toContain("min-h-dvh");
+    expect(container.querySelector("[data-theme]")?.className).toContain("bg-background");
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(container.querySelector("script")).toBeNull();
   });
-  it("is never true for a section without a link", () => {
-    expect(isActive(conversations, "/dashboard")).toBe(false);
+
+  it("renders light on the server when the cookie says light", async () => {
+    themeCookie.value = "light";
+    const { container } = await renderLayout();
+    expect(themed(container)).toBe("light");
+    expect(document.documentElement.dataset.theme).toBe("light");
+  });
+
+  it("toggles, writes the cookie, and removes the <html> theme when the dashboard unmounts", async () => {
+    const { container, unmount } = await renderLayout();
+    const aside = container.querySelector("aside") as HTMLElement;
+    fireEvent.click(within(aside).getByRole("button", { name: "Switch to light theme" }));
+    expect(themed(container)).toBe("light");
+    expect(document.documentElement.dataset.theme).toBe("light");
+    expect(document.cookie).toContain("aw-theme=light");
+    expect(within(aside).getByRole("button", { name: "Switch to dark theme" })).toBeTruthy();
+
+    unmount();
+    expect(document.documentElement.dataset.theme).toBeUndefined();
   });
 });

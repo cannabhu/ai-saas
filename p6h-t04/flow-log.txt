@@ -1,0 +1,17 @@
+22:40:49 FAIL 1 Landing: the app's own chat widget is in the corner (no widget: LANDING_WIDGET_KEY not set on this deployment)
+22:40:49 FAIL 2 Ask a product question (skipped: no landing widget)
+22:40:58 .... account created via Clerk API and signed in: lands on /dashboard
+22:41:02 .... project created in the UI: 465eb5b0-ac3b-490d-a76a-af76ed87b782
+22:41:13 PASS 3 Sign up, create a project, upload a product PDF in Knowledge (Ready) (project "Lumen Shop", lumen-desk-lamp.pdf Ready; account via Clerk API (bot check))
+22:41:15 .... copied: <script src="https://ai-saas-git-e2e-main-nuellitys-projects.vercel.app/widget.js" data-key="pk_…" defer></script>
+22:41:17 PASS 4 Copy the Install script tag into a plain HTML page on another origin: the widget appears (https://lumen-shop.example)
+22:41:29 PASS 5 Ask on that page: the answer comes from the PDF (Reply:
+The lamp's battery lasts 14 hours on one charge.)
+22:41:33 PASS 6 Conversations shows the chat
+22:41:34 PASS 7 Customize on Free: paywall
+22:41:42 .... card fields filled: number, expiry, cvc
+22:41:48 .... payment: successful
+22:41:50 PASS 8 Upgrade to Pro with a Clerk Billing test card: Customize unlocks (payment true, accounts.plan=pro)
+22:41:52 .... save → 200
+22:42:25 PASS 9 Change the button color, reload the HTML page: the new color shows (before rgb(0, 0, 0), after rgb(225, 29, 72), 4 reload(s), 34 s after save)
+22:42:25 PASS no page errors on the owner's pages

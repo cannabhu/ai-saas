@@ -43,6 +43,7 @@ export default async function ProjectsPage({ searchParams }: ProjectsPageProps) 
       projects={loaded.projects}
       plan={loaded.plan}
       startCreating={params?.new === "1"}
+      now={new Date().toISOString()}
     />
   );
 }

@@ -5,6 +5,7 @@ import { ClerkProvider } from "@clerk/nextjs";
 import { APP_NAME } from "@askwell/shared";
 import { PostHogIdentify } from "../../components/analytics";
 import { Sidebar } from "../../components/dashboard/sidebar";
+import { BackToTop } from "../../components/motion";
 import { ThemeProvider } from "../../components/dashboard/theme-provider";
 import { TopBar } from "../../components/dashboard/top-bar";
 import { ErrorState } from "../../components/ui/error-state";
@@ -54,6 +55,8 @@ export default async function DashboardLayout({ children }: Readonly<{ children:
             </main>
           </div>
         </div>
+        {/* Appears only after about a screen of scrolling, so short pages never show it. */}
+        <BackToTop />
       </ThemeProvider>
       <PostHogIdentify />
     </ClerkProvider>

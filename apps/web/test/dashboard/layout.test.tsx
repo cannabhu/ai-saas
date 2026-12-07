@@ -143,6 +143,25 @@ describe("dashboard layout", () => {
   });
 });
 
+describe("dashboard polish", () => {
+  it("has a back-to-top button, hidden and inert until the page is scrolled", async () => {
+    await renderLayout();
+    const back = screen.getByRole("button", { name: "Back to top", hidden: true });
+    expect(back.getAttribute("data-visible")).toBe("false");
+    expect(back.hasAttribute("inert")).toBe(true);
+  });
+
+  it("gives sidebar links hover feedback: a background and a growing edge bar", async () => {
+    await renderLayout();
+    const nav = screen.getByRole("navigation", { name: "Dashboard" });
+    const billing = within(nav).getByRole("link", { name: "Billing" });
+    expect(billing.className).toContain("hover:bg-surface-hover");
+    expect(billing.className).toContain("hover:before:scale-y-100");
+    // The bar animates only when motion is allowed.
+    expect(billing.className).toContain("motion-safe:before:transition-[transform,opacity]");
+  });
+});
+
 describe("dashboard theme", () => {
   const themed = (container: HTMLElement) =>
     container.querySelector("[data-theme]")?.getAttribute("data-theme");

@@ -24,10 +24,12 @@ export function ProjectTabBar({ projectId }: { projectId: string }) {
                 href={projectTabHref(projectId, tab)}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex h-9 items-center gap-2 whitespace-nowrap rounded-control px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ring",
+                  "relative flex h-9 items-center gap-2 whitespace-nowrap rounded-control px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ring",
+                  // An underline grows from the centre on hover (transform only, motion-safe).
+                  "after:absolute after:inset-x-3 after:bottom-1 after:h-px after:scale-x-0 after:rounded-pill after:bg-foreground after:opacity-0 motion-safe:after:transition-[transform,opacity] motion-safe:after:duration-200",
                   active
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted hover:bg-surface hover:text-foreground",
+                    ? "bg-primary text-primary-foreground shadow-glass"
+                    : "text-muted hover:bg-surface-hover hover:text-foreground hover:after:scale-x-100 hover:after:opacity-50",
                 )}
               >
                 <NavIcon name={tab.icon} />

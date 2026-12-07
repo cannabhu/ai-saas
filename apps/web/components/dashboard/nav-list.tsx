@@ -24,10 +24,12 @@ export function NavList({ onNavigate }: { onNavigate?: () => void }) {
               onClick={onNavigate}
               className={cn(
                 itemBase,
-                "font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ring",
+                "relative font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ring",
+                // A short bar on the left edge grows in on hover (transform only, motion-safe).
+                "before:absolute before:top-1/2 before:left-1 before:h-4 before:w-0.5 before:-translate-y-1/2 before:scale-y-0 before:rounded-pill before:bg-foreground before:opacity-0 motion-safe:before:transition-[transform,opacity] motion-safe:before:duration-200",
                 active
                   ? "bg-primary text-primary-foreground shadow-glass"
-                  : "text-foreground hover:bg-surface",
+                  : "text-foreground hover:bg-surface-hover hover:before:scale-y-100 hover:before:opacity-60",
               )}
             >
               <NavIcon name={item.icon} />

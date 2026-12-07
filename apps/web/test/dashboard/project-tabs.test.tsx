@@ -70,4 +70,15 @@ describe("ProjectTabBar", () => {
     ]);
     expect(nav.className).toContain("overflow-x-auto"); // scrolls sideways at 375 px
   });
+
+  it("gives inactive tabs hover feedback: a background and an underline that grows in", () => {
+    pathname.value = `/dashboard/projects/${A}`;
+    render(<ProjectTabBar projectId={A} />);
+    const knowledge = screen.getByRole("link", { name: "Knowledge" });
+    expect(knowledge.className).toContain("hover:bg-surface-hover");
+    expect(knowledge.className).toContain("hover:after:scale-x-100");
+    expect(knowledge.className).toContain("motion-safe:after:transition-[transform,opacity]");
+    const overview = screen.getByRole("link", { name: "Overview" });
+    expect(overview.className).not.toContain("hover:after:scale-x-100"); // the active tab stays put
+  });
 });

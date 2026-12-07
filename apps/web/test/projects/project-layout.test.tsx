@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 
 const getOwnedProject = vi.hoisted(() => vi.fn());
 const notFound = vi.hoisted(() =>
@@ -9,11 +9,11 @@ const notFound = vi.hoisted(() =>
 );
 
 vi.mock("server-only", () => ({}));
-vi.mock("next/navigation", () => ({ notFound }));
+const pathname = vi.hoisted(() => ({ value: "" }));
+vi.mock("next/navigation", () => ({ notFound, usePathname: () => pathname.value }));
 vi.mock("../../lib/projects/get-owned-project", () => ({ getOwnedProject }));
 
 const { default: ProjectLayout } = await import("../../app/dashboard/projects/[id]/layout");
-const { default: ProjectPage } = await import("../../app/dashboard/projects/[id]/page");
 
 const A = "3f1c2b6e-8a4d-4c1e-9b7a-2d5e6f708192";
 const layout = (id: string) =>
@@ -34,6 +34,24 @@ describe("project layout", () => {
     expect(getOwnedProject).toHaveBeenCalledWith(A);
   });
 
+  it("shows the hub's tabs under the header, with the current tab marked", async () => {
+    getOwnedProject.mockResolvedValue({ id: A, name: "Acme docs" });
+    pathname.value = `/dashboard/projects/${A}/knowledge`;
+    render(await layout(A));
+    const tabs = screen.getByRole("navigation", { name: "Project sections" });
+    expect(
+      within(tabs)
+        .getAllByRole("link")
+        .map((l) => l.textContent),
+    ).toEqual(["Overview", "Knowledge", "Conversations", "Customize", "Install", "Usage"]);
+    const current = within(tabs).getByRole("link", { name: "Knowledge" });
+    expect(current.getAttribute("href")).toBe(`/dashboard/projects/${A}/knowledge`);
+    expect(current.getAttribute("aria-current")).toBe("page");
+    expect(
+      within(tabs).getByRole("link", { name: "Overview" }).getAttribute("aria-current"),
+    ).toBeNull();
+  });
+
   it("is a 404 for another owner's project (RLS hides it)", async () => {
     getOwnedProject.mockResolvedValue(null);
     await expect(layout(A)).rejects.toThrow("NEXT_NOT_FOUND");
@@ -43,22 +61,5 @@ describe("project layout", () => {
   it("is a 404 for a malformed id, without a database call", async () => {
     await expect(layout("not-a-uuid")).rejects.toThrow("NEXT_NOT_FOUND");
     expect(getOwnedProject).not.toHaveBeenCalled();
-  });
-});
-
-describe("project page", () => {
-  it("links built sections to this project and marks the rest Soon", async () => {
-    render(await ProjectPage({ params: Promise.resolve({ id: A }) }));
-    const sections = screen.getByRole("list", { name: "Project sections" });
-    expect(sections.textContent).toContain("Knowledge");
-    expect(
-      screen.getAllByRole("link", { name: "Open" }).map((link) => link.getAttribute("href")),
-    ).toEqual([
-      `/dashboard/projects/${A}/knowledge`,
-      `/dashboard/projects/${A}/conversations`,
-      `/dashboard/projects/${A}/customize`,
-      `/dashboard/projects/${A}/install`,
-    ]);
-    expect(sections.textContent).not.toContain("Soon");
   });
 });

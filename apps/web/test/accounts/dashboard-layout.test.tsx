@@ -8,6 +8,7 @@ const redirect = vi.fn((url: string) => {
 });
 
 vi.mock("server-only", () => ({}));
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock("next/navigation", async () => {
   const actual = await vi.importActual<typeof import("next/navigation")>("next/navigation");
   return { usePathname: () => "/dashboard", redirect, unstable_rethrow: actual.unstable_rethrow };
@@ -16,6 +17,7 @@ vi.mock("@clerk/nextjs", () => ({
   UserButton: () => <button type="button">User menu</button>,
   ClerkProvider: ({ children }: { children: ReactNode }) => <>{children}</>,
   useAuth: () => ({ isLoaded: false, userId: null }),
+  useUser: () => ({ user: null }),
 }));
 vi.mock("../../lib/accounts/ensure-account", () => ({ ensureAccount }));
 vi.mock("../../lib/supabase", async () => vi.importActual("../../lib/supabase/errors"));
@@ -34,12 +36,12 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("dashboard layout and the account", () => {
-  it("ensures the account, then shows the page and the user menu in the header", async () => {
+  it("ensures the account, then shows the page and the user menu in the sidebar", async () => {
     ensureAccount.mockResolvedValue({ clerkUserId: "user_1", plan: "free", createdAt: "x" });
     await renderLayout();
     expect(ensureAccount).toHaveBeenCalledTimes(1);
     expect(screen.getByText("page content")).toBeTruthy();
-    const slot = document.querySelector('header [data-slot="user-menu"]');
+    const slot = document.querySelector('aside [data-slot="user-menu"]');
     expect(slot?.textContent).toBe("User menu");
   });
 

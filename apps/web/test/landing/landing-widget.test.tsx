@@ -93,7 +93,13 @@ describe("LiveDemo", () => {
       screen.getByRole("heading", { level: 3, name: "Try it: the chat button in the corner" }),
     ).toBeTruthy();
     for (const question of SAMPLE_QUESTIONS) expect(tryIt.textContent).toContain(question);
-    expect(screen.getByTestId("widget-mock")).toBeTruthy();
+    // The preview drops its own chat button: the real one is in the corner.
+    expect(screen.getByTestId("widget-mock").textContent).not.toContain("Chat with us");
+  });
+
+  it("without the widget, the preview keeps its button", () => {
+    render(<LiveDemo />);
+    expect(screen.getByTestId("widget-mock").textContent).toContain("Chat with us");
   });
 });
 

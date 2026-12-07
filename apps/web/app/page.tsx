@@ -43,7 +43,9 @@ export default async function HomePage() {
         <InstallSnippet origin={APP_ORIGIN} />
       </main>
       <LandingFooter />
-      <BackToTop />
+      {/* With the real widget in the bottom-right corner (20px offset, 48px button),
+          back-to-top moves up above it instead of covering it. */}
+      <BackToTop className={widgetKey ? "bottom-24! sm:bottom-24!" : undefined} />
       {widgetKey ? <LandingWidget widgetKey={widgetKey} /> : null}
     </div>
   );

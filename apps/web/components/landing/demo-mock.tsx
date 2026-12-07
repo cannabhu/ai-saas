@@ -8,7 +8,8 @@ import { Section } from "./section";
  * except for its label. The demo section shows it alone when the landing has no widget
  * key, and beside the "try it" note when the real widget runs (project.md §6.1).
  */
-function WidgetMock() {
+/** `withButton`: false beside the real widget, so the page never shows two chat buttons. */
+function WidgetMock({ withButton = true }: { withButton?: boolean }) {
   return (
     <div
       role="img"
@@ -40,15 +41,17 @@ function WidgetMock() {
           <p className="mt-2 text-center text-[11px] text-muted">Powered by {APP_NAME}</p>
         </div>
       </div>
-      <span
-        aria-hidden="true"
-        className="inline-flex h-11 items-center gap-2 rounded-pill bg-primary px-4 text-sm font-medium text-primary-foreground shadow-elevated"
-      >
-        <svg viewBox="0 0 20 20" className="size-4" fill="currentColor" aria-hidden="true">
-          <path d="M3 5.5A2.5 2.5 0 0 1 5.5 3h9A2.5 2.5 0 0 1 17 5.5v6a2.5 2.5 0 0 1-2.5 2.5H9l-3.6 2.7A.75.75 0 0 1 4.2 16v-2.1A2.5 2.5 0 0 1 3 11.5v-6Z" />
-        </svg>
-        {DEFAULT_WIDGET_CONFIG.label}
-      </span>
+      {withButton ? (
+        <span
+          aria-hidden="true"
+          className="inline-flex h-11 items-center gap-2 rounded-pill bg-primary px-4 text-sm font-medium text-primary-foreground shadow-elevated"
+        >
+          <svg viewBox="0 0 20 20" className="size-4" fill="currentColor" aria-hidden="true">
+            <path d="M3 5.5A2.5 2.5 0 0 1 5.5 3h9A2.5 2.5 0 0 1 17 5.5v6a2.5 2.5 0 0 1-2.5 2.5H9l-3.6 2.7A.75.75 0 0 1 4.2 16v-2.1A2.5 2.5 0 0 1 3 11.5v-6Z" />
+          </svg>
+          {DEFAULT_WIDGET_CONFIG.label}
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -89,9 +92,18 @@ function TryIt() {
       </div>
       <p className="flex items-center gap-2 text-sm text-muted">
         Bottom right of this page
-        <span aria-hidden="true" className="motion-safe:animate-bounce">
-          ↘
-        </span>
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 20 20"
+          className="size-4 motion-safe:animate-bounce"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M6 6l8 8M14 7v7H7" />
+        </svg>
       </p>
     </div>
   );
@@ -118,7 +130,7 @@ export function LiveDemo({ live = false }: LiveDemoProps) {
               <p className="mb-4 inline-block rounded-pill border border-border px-2.5 py-0.5 text-[11px] text-muted">
                 Preview
               </p>
-              <WidgetMock />
+              <WidgetMock withButton={false} />
             </div>
           </Panel>
         </Reveal>

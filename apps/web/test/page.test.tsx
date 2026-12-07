@@ -56,4 +56,18 @@ describe("home page widget", () => {
     const script = document.querySelector('script[src="/widget.js"]') as HTMLScriptElement;
     expect(script.dataset.key).toBe("pk_abc123");
   });
+
+  it("lifts back-to-top above the widget only when the widget runs", async () => {
+    vi.stubEnv("LANDING_WIDGET_KEY", "pk_abc123");
+    const { unmount } = render(await HomePage());
+    expect(screen.getByRole("button", { name: /top/i, hidden: true }).className).toContain(
+      "bottom-24!",
+    );
+    unmount();
+    vi.stubEnv("LANDING_WIDGET_KEY", "");
+    render(await HomePage());
+    expect(screen.getByRole("button", { name: /top/i, hidden: true }).className).not.toContain(
+      "bottom-24!",
+    );
+  });
 });

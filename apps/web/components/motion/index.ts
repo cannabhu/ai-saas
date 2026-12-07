@@ -18,5 +18,10 @@ export {
   usePointerEffects,
   useMotionAllowed,
 } from "./media";
-export { usePointerFrame, pointerPoint, type PointerPoint } from "./use-pointer-frame";
+export {
+  usePointerFrame,
+  pointerPoint,
+  type LeaveReason,
+  type PointerPoint,
+} from "./use-pointer-frame";
 export { useScrolledPast } from "./use-scrolled-past";

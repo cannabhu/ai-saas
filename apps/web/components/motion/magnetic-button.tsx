@@ -39,23 +39,27 @@ export function MagneticButton({ children, strength = "strong", className }: Mag
   usePointerFrame(ref, enabled, {
     onMove: (point, el) => {
       const { x, y } = magneticOffset(point, max);
-      const child = el.firstElementChild as HTMLElement | null;
-      if (!child) return;
-      child.style.transition = "transform 120ms ease-out";
-      child.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+      const mover = el.firstElementChild as HTMLElement | null;
+      if (!mover) return;
+      mover.style.transition = "transform 120ms ease-out";
+      mover.style.transform = `translate3d(${x}px, ${y}px, 0)`;
     },
-    onLeave: (el) => {
-      const child = el.firstElementChild as HTMLElement | null;
-      if (!child) return;
-      // A soft overshoot on the way back: the "spring".
-      child.style.transition = "transform 500ms cubic-bezier(0.34, 1.56, 0.64, 1)";
-      child.style.transform = "";
+    onLeave: (el, reason) => {
+      const mover = el.firstElementChild as HTMLElement | null;
+      if (!mover) return;
+      // A soft overshoot on the way back (the "spring"); none if the effect was turned off.
+      mover.style.transition =
+        reason === "leave" ? "transform 500ms cubic-bezier(0.34, 1.56, 0.64, 1)" : "none";
+      mover.style.transform = "";
     },
   });
 
   return (
     <span ref={ref} data-magnetic={strength} className={cn("-m-2 inline-flex p-2", className)}>
-      {children}
+      {/* Only this inner span moves: the child keeps its own transitions (e.g. the Button lift). */}
+      <span data-magnetic-mover="" className="inline-flex">
+        {children}
+      </span>
     </span>
   );
 }

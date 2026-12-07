@@ -44,8 +44,9 @@ export function TiltCard({ children, maxAngle = 6, className }: TiltCardProps) {
       el.style.setProperty("--gy", `${Math.round(point.py * 100)}%`);
       el.dataset.tilt = "on";
     },
-    onLeave: (el) => {
-      el.style.transition = "transform 450ms cubic-bezier(0.22, 1, 0.36, 1)";
+    onLeave: (el, reason) => {
+      el.style.transition =
+        reason === "leave" ? "transform 450ms cubic-bezier(0.22, 1, 0.36, 1)" : "none";
       el.style.transform = "";
       el.dataset.tilt = "off";
     },

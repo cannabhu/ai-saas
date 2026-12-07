@@ -31,11 +31,18 @@ export function pointerPoint(
   };
 }
 
+/** Why `onLeave` ran. */
+export type LeaveReason = "leave" | "disable";
+
 type Handlers = {
   /** At most once per animation frame while the pointer moves over the element. */
   onMove: (point: PointerPoint, element: HTMLElement) => void;
-  /** When the pointer leaves (or the effect turns off): reset to rest. */
-  onLeave: (element: HTMLElement) => void;
+  /**
+   * Reset to rest. `reason` is "leave" when the pointer left (ease back), or
+   * "disable" when the effect turned off (reduced motion switched on, touch,
+   * unmount): reset at once, with no animation.
+   */
+  onLeave: (element: HTMLElement, reason: LeaveReason) => void;
 };
 
 /**
@@ -75,19 +82,20 @@ export function usePointerFrame(
       last = event;
       if (!frame) frame = requestAnimationFrame(flush);
     };
-    const leave = () => {
+    const leave = (reason: LeaveReason) => {
       last = null;
       if (frame) cancelAnimationFrame(frame);
       frame = 0;
-      latest.current.onLeave(element);
+      latest.current.onLeave(element, reason);
     };
 
     element.addEventListener("pointermove", move, { passive: true });
-    element.addEventListener("pointerleave", leave);
+    const onPointerLeave = () => leave("leave");
+    element.addEventListener("pointerleave", onPointerLeave);
     return () => {
       element.removeEventListener("pointermove", move);
-      element.removeEventListener("pointerleave", leave);
-      leave();
+      element.removeEventListener("pointerleave", onPointerLeave);
+      leave("disable");
     };
   }, [ref, enabled]);
 }

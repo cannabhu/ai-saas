@@ -15,6 +15,16 @@ describe("Button motion", () => {
     },
   );
 
+  it("transitions translate and scale only when motion is allowed", () => {
+    const classes = buttonClasses().split(" ");
+    const always = classes.filter((c) => c.startsWith("transition-["));
+    expect(always).toHaveLength(1);
+    expect(always[0]).not.toMatch(/translate|scale/);
+    expect(
+      classes.some((c) => c.startsWith("motion-safe:transition-[") && c.includes("translate")),
+    ).toBe(true);
+  });
+
   it("keeps the focus ring", () => {
     expect(buttonClasses()).toContain("focus-visible:outline-ring");
   });

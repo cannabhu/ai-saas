@@ -120,16 +120,56 @@ describe.each(cases)("$name", ({ mount, moved }) => {
 });
 
 describe("leave resets", () => {
-  it("MagneticButton and TiltCard clear their transform", () => {
-    mockMedia();
-    const m = render(
+  const mountMagnetic = () => {
+    const view = render(
       <MagneticButton>
-        <button type="button">b</button>
+        <a href="/x" style={{ transition: "translate 150ms" }}>
+          Go
+        </a>
       </MagneticButton>,
-    ).container.firstElementChild as HTMLElement;
-    giveBox(m);
-    act(() => pointerMove(m, 190, 10));
-    act(() => pointerLeave(m));
-    expect((m.firstElementChild as HTMLElement).style.transform).toBe("");
+    );
+    const root = view.container.firstElementChild as HTMLElement;
+    const mover = root.firstElementChild as HTMLElement;
+    giveBox(root);
+    act(() => pointerMove(root, 190, 10));
+    return { view, root, mover, link: root.querySelector("a") as HTMLElement };
+  };
+
+  it("MagneticButton moves its own wrapper and leaves the child's styles alone", () => {
+    mockMedia();
+    const { mover, link } = mountMagnetic();
+    expect(mover.style.transform).toContain("translate3d");
+    expect(link.style.transform).toBe("");
+    expect(link.style.transition).toBe("translate 150ms");
+  });
+
+  it("MagneticButton springs back on pointer leave", () => {
+    mockMedia();
+    const { root, mover } = mountMagnetic();
+    act(() => pointerLeave(root));
+    expect(mover.style.transform).toBe("");
+    expect(mover.style.transition).toContain("500ms");
+  });
+
+  it("MagneticButton resets at once (no animation) when the effect turns off", () => {
+    mockMedia();
+    const { view, mover } = mountMagnetic();
+    view.unmount();
+    expect(mover.style.transform).toBe("");
+    expect(mover.style.transition).toBe("none");
+  });
+
+  it("TiltCard eases back on leave but resets at once when turned off", () => {
+    mockMedia();
+    const view = render(<TiltCard>card</TiltCard>);
+    const root = view.container.firstElementChild as HTMLElement;
+    giveBox(root);
+    act(() => pointerMove(root, 190, 10));
+    act(() => pointerLeave(root));
+    expect(root.style.transition).toContain("450ms");
+    act(() => pointerMove(root, 190, 10));
+    view.unmount();
+    expect(root.style.transform).toBe("");
+    expect(root.style.transition).toBe("none");
   });
 });

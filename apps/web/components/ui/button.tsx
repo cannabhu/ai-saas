@@ -6,7 +6,10 @@ export type ButtonSize = "sm" | "md";
 
 const base =
   "inline-flex items-center justify-center gap-2 rounded-control font-medium whitespace-nowrap " +
-  "transition-[color,background-color,border-color,opacity,box-shadow,translate,scale] duration-150 ease-out " +
+  // Colours always transition; translate/scale only when motion is allowed, so
+  // switching reduced motion on mid-hover stops the button at once.
+  "transition-[color,background-color,border-color,opacity,box-shadow] duration-150 ease-out " +
+  "motion-safe:transition-[color,background-color,border-color,opacity,box-shadow,translate,scale] " +
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring " +
   "disabled:cursor-not-allowed disabled:opacity-45 " +
   // Hover lift and press feedback, only with motion allowed and never when disabled.

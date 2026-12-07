@@ -1,5 +1,5 @@
 import { Panel } from "../ui";
-import { Reveal } from "./reveal";
+import { Reveal, TiltCard } from "../motion";
 import { Section } from "./section";
 
 const STEPS = [
@@ -24,16 +24,18 @@ export function HowItWorks() {
         {STEPS.map((step, i) => (
           <li key={step.title}>
             <Reveal delay={i * 120} className="h-full">
-              <Panel className="h-full p-6">
-                <span
-                  aria-hidden="true"
-                  className="flex size-9 items-center justify-center rounded-pill border border-border-strong text-sm font-medium"
-                >
-                  {i + 1}
-                </span>
-                <h3 className="mt-5 text-lg font-semibold">{step.title}</h3>
-                <p className="mt-2 text-sm text-muted">{step.body}</p>
-              </Panel>
+              <TiltCard>
+                <Panel className="h-full p-6">
+                  <span
+                    aria-hidden="true"
+                    className="flex size-9 items-center justify-center rounded-pill border border-border-strong text-sm font-medium"
+                  >
+                    {i + 1}
+                  </span>
+                  <h3 className="mt-5 text-lg font-semibold">{step.title}</h3>
+                  <p className="mt-2 text-sm text-muted">{step.body}</p>
+                </Panel>
+              </TiltCard>
             </Reveal>
           </li>
         ))}

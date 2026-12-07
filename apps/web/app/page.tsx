@@ -9,6 +9,7 @@ import {
   LiveDemo,
   Pricing,
 } from "../components/landing";
+import { BackToTop } from "../components/motion";
 
 export const metadata: Metadata = {
   title: `${APP_NAME}: AI support chat for any website`,
@@ -34,6 +35,7 @@ export default function HomePage() {
         <InstallSnippet origin={APP_ORIGIN} />
       </main>
       <LandingFooter />
+      <BackToTop />
     </div>
   );
 }

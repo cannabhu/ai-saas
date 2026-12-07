@@ -24,12 +24,3 @@ export function otherTheme(theme: Theme): Theme {
 export function themeCookie(theme: Theme): string {
   return `${THEME_COOKIE}=${theme}; Path=/; Max-Age=${THEME_COOKIE_MAX_AGE}; SameSite=Lax`;
 }
-
-/**
- * A tiny inline script, run before the dashboard paints, that puts the theme on
- * <html>: the body's background and anything portaled to <body> read their tokens
- * from there. `theme` comes from `parseTheme`, so it is one of two fixed words.
- */
-export function themeInitScript(theme: Theme): string {
-  return `document.documentElement.dataset.theme=${JSON.stringify(parseTheme(theme))};`;
-}

@@ -147,13 +147,13 @@ describe("dashboard theme", () => {
   const themed = (container: HTMLElement) =>
     container.querySelector("[data-theme]")?.getAttribute("data-theme");
 
-  it("is dark with no cookie: on the wrapper, on <html>, and in the pre-paint script", async () => {
+  it("is dark with no cookie: on the full-height wrapper and on <html>, with no inline script", async () => {
     const { container } = await renderLayout();
     expect(themed(container)).toBe("dark");
+    expect(container.querySelector("[data-theme]")?.className).toContain("min-h-dvh");
+    expect(container.querySelector("[data-theme]")?.className).toContain("bg-background");
     expect(document.documentElement.dataset.theme).toBe("dark");
-    expect(container.querySelector("script")?.innerHTML).toBe(
-      'document.documentElement.dataset.theme="dark";',
-    );
+    expect(container.querySelector("script")).toBeNull();
   });
 
   it("renders light on the server when the cookie says light", async () => {
@@ -161,7 +161,6 @@ describe("dashboard theme", () => {
     const { container } = await renderLayout();
     expect(themed(container)).toBe("light");
     expect(document.documentElement.dataset.theme).toBe("light");
-    expect(container.querySelector("script")?.innerHTML).toContain('"light"');
   });
 
   it("toggles, writes the cookie, and removes the <html> theme when the dashboard unmounts", async () => {

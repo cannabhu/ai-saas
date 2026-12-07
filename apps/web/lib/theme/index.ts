@@ -6,6 +6,5 @@ export {
   otherTheme,
   parseTheme,
   themeCookie,
-  themeInitScript,
   type Theme,
 } from "./theme";

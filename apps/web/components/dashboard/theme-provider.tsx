@@ -15,10 +15,19 @@ type ThemeContextValue = { theme: Theme; toggle: () => void };
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 /**
- * Holds the dashboard theme. The server picks the first value from the cookie,
- * so the first paint is right. The provider keeps <html data-theme> in step
- * (the body background and portaled UI read their tokens there) and removes it
- * when the dashboard unmounts, so pages outside it keep their own look.
+ * The themed backdrop behind the whole dashboard: the same soft monochrome light as
+ * the body's (globals.css), drawn from the theme's tokens.
+ */
+const BACKDROP =
+  "bg-background bg-fixed text-foreground bg-[radial-gradient(60rem_40rem_at_10%_-10%,var(--aw-backdrop-1),transparent_70%),radial-gradient(50rem_36rem_at_110%_10%,var(--aw-backdrop-2),transparent_70%)]";
+
+/**
+ * Holds the dashboard theme. The server picks it from the cookie and renders it on
+ * this full-height wrapper, which paints the page's background, so the first paint
+ * is right with no script. After hydration the provider also puts the theme on
+ * <html> (for the overscroll area and UI portaled to <body>, like the mobile drawer)
+ * and removes it when the dashboard unmounts, so pages outside it keep their own look.
+ * Setting it only after hydration keeps React from seeing an <html> it didn't render.
  */
 export function ThemeProvider({ initial, children }: { initial: Theme; children: ReactNode }) {
   const [theme, setTheme] = useState<Theme>(initial);
@@ -41,7 +50,7 @@ export function ThemeProvider({ initial, children }: { initial: Theme; children:
 
   return (
     <ThemeContext.Provider value={{ theme, toggle }}>
-      <div data-theme={theme} className="contents">
+      <div data-theme={theme} className={`min-h-dvh ${BACKDROP}`}>
         {children}
       </div>
     </ThemeContext.Provider>

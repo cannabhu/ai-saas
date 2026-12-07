@@ -1,12 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import {
-  DEFAULT_THEME,
-  THEME_COOKIE,
-  otherTheme,
-  parseTheme,
-  themeCookie,
-  themeInitScript,
-} from "../../lib/theme";
+import { DEFAULT_THEME, THEME_COOKIE, otherTheme, parseTheme, themeCookie } from "../../lib/theme";
 
 vi.mock("server-only", () => ({}));
 const cookieStore = vi.hoisted(() => new Map<string, string>());
@@ -43,18 +36,6 @@ describe("themeCookie", () => {
   it("remembers the theme site-wide for a year", () => {
     expect(THEME_COOKIE).toBe("aw-theme");
     expect(themeCookie("light")).toBe("aw-theme=light; Path=/; Max-Age=31536000; SameSite=Lax");
-  });
-});
-
-describe("themeInitScript", () => {
-  it("sets the theme on <html> with a quoted fixed word", () => {
-    expect(themeInitScript("dark")).toBe('document.documentElement.dataset.theme="dark";');
-    expect(themeInitScript("light")).toBe('document.documentElement.dataset.theme="light";');
-  });
-
-  it("cannot be used to inject script, even if handed a bad value", () => {
-    const bad = '"</script><script>alert(1)</script>' as unknown as "dark";
-    expect(themeInitScript(bad)).toBe('document.documentElement.dataset.theme="dark";');
   });
 });
 

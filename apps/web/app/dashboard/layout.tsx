@@ -11,7 +11,6 @@ import { ErrorState } from "../../components/ui/error-state";
 import { CLERK_PROVIDER_PROPS, SIGN_IN_PATH } from "../../lib/auth/routes";
 import { ensureAccount } from "../../lib/accounts/ensure-account";
 import { NotSignedInError } from "../../lib/supabase";
-import { themeInitScript } from "../../lib/theme";
 import { readTheme } from "../../lib/theme/server";
 
 export const metadata: Metadata = {
@@ -38,8 +37,6 @@ export default async function DashboardLayout({ children }: Readonly<{ children:
   // The dashboard's own ClerkProvider: the root layout has none, to keep Clerk out of /embed.
   return (
     <ClerkProvider {...CLERK_PROVIDER_PROPS}>
-      {/* Puts the theme on <html> before the first paint: no flash of the wrong theme. */}
-      <script dangerouslySetInnerHTML={{ __html: themeInitScript(theme) }} />
       <ThemeProvider initial={theme}>
         <div className="mx-auto flex min-h-dvh w-full max-w-[90rem] gap-4 p-2 md:p-4">
           <Sidebar />

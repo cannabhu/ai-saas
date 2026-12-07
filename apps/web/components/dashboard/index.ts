@@ -1,8 +1,13 @@
 export { Sidebar } from "./sidebar";
+export { SidebarFooter } from "./sidebar-footer";
 export { TopBar } from "./top-bar";
 export { MobileNav } from "./mobile-nav";
 export { NavList } from "./nav-list";
-export { NAV_ITEMS, isActive, navHref, type NavItem } from "./nav-items";
+export { NAV_ITEMS, isActive, type NavItem } from "./nav-items";
+export { PROJECT_TABS, isTabActive, projectTabHref, type ProjectTab } from "./project-tabs";
+export { ProjectTabBar } from "./project-tab-bar";
 export { ProjectSwitcher, NEW_PROJECT_HREF } from "./project-switcher";
 export { parseProjectPath, projectHref, switchProjectHref } from "./project-path";
 export { UserMenu } from "./user-menu";
+export { ThemeProvider, useTheme } from "./theme-provider";
+export { ThemeToggle } from "./theme-toggle";

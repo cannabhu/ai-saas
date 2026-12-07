@@ -6,9 +6,11 @@ import { Panel } from "../ui/panel";
 import { Button } from "../ui/button";
 import { NavList } from "./nav-list";
 import { Brand } from "./brand";
+import { SidebarFooter } from "./sidebar-footer";
 
 /**
- * The menu button and drawer used below 768 px.
+ * The menu button and drawer used below 768 px. The theme toggle and the account
+ * sit at the bottom of the drawer.
  * The drawer is portaled to <body>: the header's backdrop-filter would otherwise
  * become the containing block for `position: fixed` and trap the drawer inside it.
  */
@@ -98,6 +100,7 @@ export function MobileNav() {
                 <nav aria-label="Dashboard">
                   <NavList onNavigate={() => setOpen(false)} />
                 </nav>
+                <SidebarFooter />
               </Panel>
             </div>,
             document.body,

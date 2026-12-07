@@ -174,10 +174,7 @@ function UsageCard({
           className="h-3 overflow-hidden rounded-pill border border-border bg-surface"
         >
           <div
-            className={cn(
-              "h-full rounded-pill motion-safe:transition-[width] motion-safe:duration-700",
-              level === "ok" ? "bg-foreground/60" : "bg-foreground",
-            )}
+            className="h-full rounded-pill bg-accent motion-safe:transition-[width] motion-safe:duration-700"
             style={{ width: `${percent}%` }}
           />
         </div>

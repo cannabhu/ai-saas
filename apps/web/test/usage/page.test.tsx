@@ -69,6 +69,7 @@ describe("project usage page", () => {
     const bar = within(card).getByRole("progressbar");
     expect(bar.getAttribute("aria-valuenow")).toBe("12");
     expect(bar.getAttribute("aria-valuemax")).toBe(String(FREE_LIMIT));
+    expect((bar.firstElementChild as HTMLElement).className).toContain("bg-accent"); // the fill
     expect(within(card).queryByText("Limit reached")).toBeNull();
     expect(screen.getAllByText(/1 January 2027/).length).toBeGreaterThan(0);
   });

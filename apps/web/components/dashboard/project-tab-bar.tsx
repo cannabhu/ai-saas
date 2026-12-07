@@ -28,7 +28,7 @@ export function ProjectTabBar({ projectId }: { projectId: string }) {
                   // An underline grows from the centre on hover (transform only, motion-safe).
                   "after:absolute after:inset-x-3 after:bottom-1 after:h-px after:scale-x-0 after:rounded-pill after:bg-foreground after:opacity-0 motion-safe:after:transition-[transform,opacity] motion-safe:after:duration-200",
                   active
-                    ? "bg-primary text-primary-foreground shadow-glass"
+                    ? "bg-accent text-accent-foreground shadow-glass"
                     : "text-muted hover:bg-surface-hover hover:text-foreground hover:after:scale-x-100 hover:after:opacity-50",
                 )}
               >

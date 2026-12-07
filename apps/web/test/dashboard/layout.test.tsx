@@ -160,6 +160,15 @@ describe("dashboard polish", () => {
     // The bar animates only when motion is allowed.
     expect(billing.className).toContain("motion-safe:before:transition-[transform,opacity]");
   });
+
+  it("marks the active sidebar item with the accent, and only that item", async () => {
+    await renderLayout();
+    const nav = screen.getByRole("navigation", { name: "Dashboard" });
+    const active = within(nav).getByRole("link", { name: "Projects" });
+    expect(active.className).toContain("bg-accent");
+    expect(active.className).toContain("text-accent-foreground");
+    expect(within(nav).getByRole("link", { name: "Billing" }).className).not.toContain("bg-accent");
+  });
 });
 
 describe("dashboard theme", () => {

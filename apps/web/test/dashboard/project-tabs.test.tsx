@@ -71,6 +71,17 @@ describe("ProjectTabBar", () => {
     expect(nav.className).toContain("overflow-x-auto"); // scrolls sideways at 375 px
   });
 
+  it("marks the active tab with the accent, and only that tab", () => {
+    pathname.value = `/dashboard/projects/${A}/customize`;
+    render(<ProjectTabBar projectId={A} />);
+    const nav = screen.getByRole("navigation", { name: "Project sections" });
+    const accented = within(nav)
+      .getAllByRole("link")
+      .filter((l) => l.className.includes("bg-accent"));
+    expect(accented).toEqual([within(nav).getByRole("link", { name: "Customize" })]);
+    expect(accented[0]?.className).toContain("text-accent-foreground");
+  });
+
   it("gives inactive tabs hover feedback: a background and an underline that grows in", () => {
     pathname.value = `/dashboard/projects/${A}`;
     render(<ProjectTabBar projectId={A} />);

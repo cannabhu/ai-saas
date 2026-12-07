@@ -67,7 +67,7 @@ describe("Install page", () => {
   it("the Copy button is the prominent (primary) one and shows a check once copied", async () => {
     await renderPage();
     const button = screen.getByRole("button", { name: "Copy" });
-    expect(button.className).toContain("bg-primary");
+    expect(button.className).toContain("bg-accent");
     expect(button.dataset.state).toBe("idle");
     await act(async () => {
       fireEvent.click(button);

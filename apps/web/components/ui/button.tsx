@@ -16,7 +16,8 @@ const base =
   "motion-safe:not-disabled:hover:-translate-y-px motion-safe:not-disabled:active:translate-y-0 motion-safe:not-disabled:active:scale-[0.97]";
 
 const variants: Record<ButtonVariant, string> = {
-  primary: "bg-primary text-primary-foreground shadow-glass enabled:hover:opacity-90",
+  // The accent with near-black text (5.7:1). Secondary and ghost stay monochrome.
+  primary: "bg-accent text-accent-foreground shadow-glass enabled:hover:bg-accent-hover",
   secondary:
     "border border-border bg-glass text-foreground backdrop-blur-glass enabled:hover:bg-surface-hover",
   ghost: "text-foreground enabled:hover:bg-surface",

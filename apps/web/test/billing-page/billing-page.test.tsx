@@ -154,4 +154,10 @@ describe("billing look", () => {
       expect(value === "transparent" || /^var\(--aw-[a-z-]+\)$/.test(value)).toBe(true);
     }
   });
+
+  it("gives Clerk's primary button (Subscribe) the accent with near-black text", async () => {
+    const { CLERK_APPEARANCE } = await import("../../components/billing/billing-view");
+    expect(CLERK_APPEARANCE.variables.colorPrimary).toBe("var(--aw-accent)");
+    expect(CLERK_APPEARANCE.variables.colorPrimaryForeground).toBe("var(--aw-accent-foreground)");
+  });
 });

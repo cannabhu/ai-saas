@@ -164,7 +164,12 @@ export function KnowledgeManager({ projectId, sources, plan }: KnowledgeManagerP
               <span aria-hidden="true" className="text-base leading-none">
                 ↑
               </span>
-              Drag a PDF, Markdown or TXT file onto this page, or click to upload
+              <span className="pointer-coarse:hidden">
+                Drag a PDF, Markdown or TXT file onto this page, or click to upload
+              </span>
+              <span className="hidden pointer-coarse:inline">
+                Tap to upload a PDF, Markdown or TXT file
+              </span>
             </button>
           )}
           <ul className="flex flex-col gap-2" aria-label="Knowledge sources">

@@ -48,8 +48,8 @@ export function ConversationThread({ conversation, messages, now }: Conversation
         <h2 id="thread-heading" className="text-lg font-semibold tracking-tight">
           Conversation
         </h2>
-        <p className="text-sm break-all text-muted">
-          Visitor {conversation.visitorId} · started{" "}
+        <p className="text-sm break-words text-muted">
+          Visitor <span className="break-all">{conversation.visitorId}</span> · started{" "}
           <time dateTime={conversation.createdAt} title={formatDateTime(conversation.createdAt)}>
             {formatRelativeTime(conversation.createdAt, now)}
           </time>

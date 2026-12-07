@@ -195,7 +195,7 @@ function UsageCard({
             ? `The widget shows the quota message until ${resetText}.`
             : level === "warning"
               ? `Only ${number(left)} left. The widget stops answering at ${number(limit)}.`
-              : `${number(left)} left. Resets ${resetText}.`}
+              : `${number(left)} messages left this month.`}
         </p>
         <p className="inline-flex items-center gap-1.5 text-xs text-muted">
           {CalendarIcon}

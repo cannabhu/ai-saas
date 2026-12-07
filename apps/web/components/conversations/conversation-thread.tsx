@@ -10,6 +10,21 @@ import { formatDateTime, formatRelativeTime } from "./relative-time";
 
 const ROLE_LABELS = { visitor: "Visitor", bot: "Bot" } as const;
 
+/** A small round marker beside each message: "V" for the visitor, "B" for the bot. */
+function Avatar({ bot }: { bot: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "flex size-7 shrink-0 items-center justify-center rounded-pill text-[0.6875rem] font-semibold",
+        bot ? "bg-primary text-primary-foreground" : "border border-border-strong bg-surface",
+      )}
+    >
+      {bot ? "B" : "V"}
+    </span>
+  );
+}
+
 type ConversationThreadProps = GetConversationResponse & { now: Date };
 
 /**
@@ -41,38 +56,46 @@ export function ConversationThread({ conversation, messages, now }: Conversation
         </p>
       </div>
 
-      <Panel className="p-3 sm:p-4">
+      <Panel className="p-3 sm:p-5">
         {messages.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted">This conversation has no messages.</p>
         ) : (
-          <ol className="flex flex-col gap-3" aria-label="Messages">
+          <ol className="flex flex-col gap-4" aria-label="Messages">
             {messages.map((m) => {
               const bot = m.role === "bot";
               return (
                 <li
                   key={m.id}
                   data-role={m.role}
-                  className={cn("flex flex-col gap-1", bot ? "items-end" : "items-start")}
+                  className={cn("flex items-end gap-2", bot ? "flex-row-reverse" : "flex-row")}
                 >
-                  <span className="text-xs font-medium text-muted">
-                    {ROLE_LABELS[m.role]}
-                    <span aria-hidden="true"> · </span>
-                    <time dateTime={m.createdAt} title={formatDateTime(m.createdAt)}>
-                      {formatRelativeTime(m.createdAt, now)}
-                    </time>
-                  </span>
-                  <p
-                    data-testid="message-body"
+                  <Avatar bot={bot} />
+                  <div
                     className={cn(
-                      NO_CAPTURE,
-                      "max-w-[85%] rounded-panel px-3 py-2 text-sm whitespace-pre-wrap break-words",
-                      bot
-                        ? "bg-primary text-primary-foreground"
-                        : "border border-border bg-glass-strong text-foreground",
+                      "flex max-w-[85%] min-w-0 flex-col gap-1 sm:max-w-[75%]",
+                      bot ? "items-end" : "items-start",
                     )}
                   >
-                    {m.body}
-                  </p>
+                    <span className="text-xs font-medium text-muted">
+                      {ROLE_LABELS[m.role]}
+                      <span aria-hidden="true"> · </span>
+                      <time dateTime={m.createdAt} title={formatDateTime(m.createdAt)}>
+                        {formatRelativeTime(m.createdAt, now)}
+                      </time>
+                    </span>
+                    <p
+                      data-testid="message-body"
+                      className={cn(
+                        NO_CAPTURE,
+                        "max-w-full rounded-panel px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words",
+                        bot
+                          ? "rounded-br-sm bg-primary text-primary-foreground"
+                          : "rounded-bl-sm border border-border bg-glass-strong text-foreground",
+                      )}
+                    >
+                      {m.body}
+                    </p>
+                  </div>
                 </li>
               );
             })}

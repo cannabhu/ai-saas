@@ -21,5 +21,5 @@ export function SnippetCopyButton({ text }: { text: string }) {
       .catch(() => {});
   }
 
-  return <CopyButton text={text} onCopied={track} />;
+  return <CopyButton text={text} onCopied={track} variant="primary" />;
 }

@@ -3,20 +3,16 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PLAN_LIMITS, type KnowledgeSource, type Plan } from "@askwell/shared";
+import { Reveal } from "../motion";
 import { Button } from "../ui/button";
-import { cn } from "../ui/cn";
 import { EmptyState } from "../ui/empty-state";
 import { Panel } from "../ui/panel";
 import { knowledgeApi } from "./api";
 import { DeleteSourceDialog } from "./delete-source-dialog";
-import {
-  FAILED_HINT,
-  TYPE_LABELS,
-  isProcessing,
-  knowledgeErrorMessage,
-  statusLabel,
-} from "./messages";
+import { useFileDrop } from "./file-dropzone";
+import { FAILED_HINT, TYPE_LABELS, isProcessing, knowledgeErrorMessage } from "./messages";
 import { PasteTextDialog } from "./paste-text-dialog";
+import { StatusChip } from "./status-chip";
 import { UploadFileDialog } from "./upload-file-dialog";
 import { uploadKnowledgeFile } from "./upload";
 
@@ -26,7 +22,7 @@ export const POLL_INTERVAL_MS = 3_000;
 type DialogState =
   | { kind: "none" }
   | { kind: "paste" }
-  | { kind: "upload" }
+  | { kind: "upload"; file?: File }
   | { kind: "delete"; source: KnowledgeSource };
 
 type KnowledgeManagerProps = {
@@ -54,24 +50,27 @@ const BookIcon = (
 
 const dateFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
 
-function StatusBadge({ source }: { source: KnowledgeSource }) {
-  const label = statusLabel(source.status);
+/** A small type glyph for each source: a page for files, lines for pasted text. */
+function TypeIcon({ type }: { type: KnowledgeSource["type"] }) {
   return (
     <span
-      className={cn(
-        "inline-flex shrink-0 items-center gap-1.5 rounded-pill border px-2 py-0.5 text-xs font-medium",
-        label === "Ready" && "border-border bg-surface",
-        label === "Processing" && "border-border text-muted",
-        label === "Failed" && "border-border-strong",
-      )}
+      aria-hidden="true"
+      className="flex size-10 shrink-0 items-center justify-center rounded-control border border-border bg-surface text-[0.625rem] font-semibold tracking-wide text-muted uppercase"
     >
-      {label === "Processing" ? (
-        <span
-          aria-hidden="true"
-          className="size-2.5 animate-spin rounded-pill border border-border-strong border-t-foreground"
-        />
-      ) : null}
-      {label}
+      {type === "text" ? (
+        <svg
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          className="size-4"
+        >
+          <path d="M4 5h12M4 10h12M4 15h7" />
+        </svg>
+      ) : (
+        type
+      )}
     </span>
   );
 }
@@ -87,6 +86,12 @@ export function KnowledgeManager({ projectId, sources, plan }: KnowledgeManagerP
   const close = () => setDialog({ kind: "none" });
   const limit = PLAN_LIMITS[plan].knowledgeSources;
   const anyProcessing = sources.some((source) => isProcessing(source.status));
+  const atLimit = sources.length >= limit;
+  // Drop a file anywhere on the page: the upload dialog opens with it chosen.
+  const pageDrop = useFileDrop(
+    (file) => setDialog({ kind: "upload", file }),
+    dialog.kind !== "none" || atLimit,
+  );
 
   useEffect(() => {
     if (!anyProcessing) return;
@@ -123,7 +128,11 @@ export function KnowledgeManager({ projectId, sources, plan }: KnowledgeManagerP
   );
 
   return (
-    <section className="flex flex-col gap-4" aria-labelledby="knowledge-heading">
+    <section
+      className="relative flex flex-col gap-4"
+      aria-labelledby="knowledge-heading"
+      {...pageDrop.handlers}
+    >
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <h2 id="knowledge-heading" className="text-lg font-semibold tracking-tight">
@@ -131,6 +140,7 @@ export function KnowledgeManager({ projectId, sources, plan }: KnowledgeManagerP
           </h2>
           <p className="text-sm text-muted">
             {sources.length} of {limit} sources used
+            {atLimit ? " · limit reached" : ""}
           </p>
         </div>
         {sources.length > 0 ? actions : null}
@@ -139,45 +149,72 @@ export function KnowledgeManager({ projectId, sources, plan }: KnowledgeManagerP
       {sources.length === 0 ? (
         <EmptyState
           title="No knowledge yet"
-          description="Paste text or upload a PDF, Markdown or TXT file. Your bot answers from what you add here."
+          description="Paste text, upload a PDF, Markdown or TXT file, or drag one onto this page. Your bot answers from what you add here."
           icon={BookIcon}
           action={actions}
         />
       ) : (
-        <ul className="flex flex-col gap-2" aria-label="Knowledge sources">
-          {sources.map((source) => (
-            <li key={source.id}>
-              <Panel className="flex flex-wrap items-center gap-x-3 gap-y-2 p-4">
-                <div className="flex min-w-0 flex-1 basis-48 flex-col gap-0.5">
-                  <p className="truncate text-sm font-medium" title={source.title}>
-                    {source.title}
-                  </p>
-                  <p className="text-xs text-muted">
-                    {TYPE_LABELS[source.type]} · Added{" "}
-                    {dateFormat.format(new Date(source.createdAt))}
-                  </p>
-                  {source.status === "failed" ? <p className="text-xs">{FAILED_HINT}</p> : null}
-                </div>
-                <div className="flex items-center gap-2">
-                  <StatusBadge source={source} />
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={`Delete ${source.title}`}
-                    onClick={() => setDialog({ kind: "delete", source })}
-                  >
-                    Delete
-                  </Button>
-                </div>
-              </Panel>
-            </li>
-          ))}
-        </ul>
+        <>
+          {atLimit ? null : (
+            <button
+              type="button"
+              onClick={() => setDialog({ kind: "upload" })}
+              className="flex items-center justify-center gap-2 rounded-panel border border-dashed border-border-strong bg-surface px-4 py-4 text-sm text-muted transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <span aria-hidden="true" className="text-base leading-none">
+                ↑
+              </span>
+              Drag a PDF, Markdown or TXT file onto this page, or click to upload
+            </button>
+          )}
+          <ul className="flex flex-col gap-2" aria-label="Knowledge sources">
+            {sources.map((source, index) => (
+              <li key={source.id}>
+                <Reveal delay={Math.min(index, 6) * 40}>
+                  <Panel className="flex flex-wrap items-center gap-x-3 gap-y-2 p-4 transition-colors hover:bg-surface-hover">
+                    <TypeIcon type={source.type} />
+                    <div className="flex min-w-0 flex-1 basis-40 flex-col gap-0.5">
+                      <p className="truncate text-sm font-medium" title={source.title}>
+                        {source.title}
+                      </p>
+                      <p className="text-xs text-muted">
+                        {TYPE_LABELS[source.type]} · Added{" "}
+                        {dateFormat.format(new Date(source.createdAt))}
+                      </p>
+                      {source.status === "failed" ? <p className="text-xs">{FAILED_HINT}</p> : null}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <StatusChip status={source.status} />
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`Delete ${source.title}`}
+                        onClick={() => setDialog({ kind: "delete", source })}
+                      >
+                        Delete
+                      </Button>
+                    </div>
+                  </Panel>
+                </Reveal>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
+
+      {pageDrop.dragging ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -inset-2 z-10 flex items-center justify-center rounded-panel border-2 border-dashed border-foreground bg-glass-strong backdrop-blur-glass"
+        >
+          <p className="text-sm font-medium">Drop to upload</p>
+        </div>
+      ) : null}
 
       {dialog.kind === "paste" ? <PasteTextDialog onSubmit={paste} onClose={close} /> : null}
       {dialog.kind === "upload" ? (
         <UploadFileDialog
+          initialFile={dialog.file}
           onUpload={async (file, type, onProgress) => {
             const result = await uploadKnowledgeFile(projectId, file, type, onProgress);
             if (!result.ok) return knowledgeErrorMessage(result, plan);

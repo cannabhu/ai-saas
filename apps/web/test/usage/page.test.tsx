@@ -89,6 +89,38 @@ describe("project usage page", () => {
     expect(card.textContent).toContain("quota message");
   });
 
+  it("warns from 80% of the limit, with an upgrade link on Free", async () => {
+    project.value = acme({ messagesUsed: Math.ceil(FREE_LIMIT * 0.8) });
+    await renderPage();
+    const card = screen.getByRole("article", { name: "Acme docs" });
+    expect(card.dataset.level).toBe("warning");
+    expect(within(card).getByText("Nearly at your limit")).toBeTruthy();
+    expect(within(card).queryByText("Limit reached")).toBeNull();
+    expect(within(card).getByRole("link", { name: "Upgrade to Pro" }).getAttribute("href")).toBe(
+      "/dashboard/billing",
+    );
+  });
+
+  it("doesn't warn just under 80%, and never offers the upgrade on Pro", async () => {
+    project.value = acme({ messagesUsed: Math.ceil(FREE_LIMIT * 0.8) - 1 });
+    await renderPage();
+    expect(screen.getByRole("article", { name: "Acme docs" }).dataset.level).toBe("ok");
+    cleanup();
+
+    ensureAccount.mockResolvedValue({ clerkUserId: "user_a", plan: "pro", createdAt: "x" });
+    project.value = acme({ messagesUsed: PLAN_LIMITS.pro.messagesPerMonth - 1 });
+    await renderPage();
+    const card = screen.getByRole("article", { name: "Acme docs" });
+    expect(card.dataset.level).toBe("warning");
+    expect(within(card).queryByRole("link", { name: "Upgrade to Pro" })).toBeNull();
+  });
+
+  it("is an h2 under the project's h1", async () => {
+    await renderPage();
+    expect(screen.getByRole("heading", { level: 2, name: "Usage" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
+  });
+
   it("shows 0 when period_start is in a past month", async () => {
     project.value = acme({ messagesUsed: FREE_LIMIT, periodStart: "2026-11-01T00:00:00+00:00" });
     await renderPage();

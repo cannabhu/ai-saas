@@ -134,3 +134,31 @@ describe("ConversationThread", () => {
     expect(screen.getByText("This conversation has no messages.")).toBeTruthy();
   });
 });
+
+describe("conversation look", () => {
+  it("marks each message with a decorative avatar and keeps bodies as text", () => {
+    const html: GetConversationResponse = {
+      ...thread,
+      messages: [
+        { id: "m1", role: "visitor", body: "<b>hi</b>", createdAt: "2026-12-06T11:00:00Z" },
+        { id: "m2", role: "bot", body: "Hello", createdAt: "2026-12-06T11:00:01Z" },
+      ],
+    };
+    const { container } = render(<ConversationThread {...html} now={NOW} />);
+    const items = container.querySelectorAll("li[data-role]");
+    expect(items).toHaveLength(2);
+    for (const item of items) {
+      const avatar = item.firstElementChild as HTMLElement;
+      expect(avatar.getAttribute("aria-hidden")).toBe("true");
+    }
+    expect(items[0]?.querySelector("[data-testid='message-body']")?.textContent).toBe("<b>hi</b>");
+    expect(container.querySelector("b")).toBeNull();
+  });
+
+  it("shows each conversation's message count and time in the list", () => {
+    render(<ConversationList projectId={PROJECT_ID} conversations={summaries} now={NOW} />);
+    const first = screen.getAllByRole("link")[0] as HTMLElement;
+    expect(first.textContent).toMatch(/\d+ messages?/);
+    expect(first.querySelector("time")).not.toBeNull();
+  });
+});

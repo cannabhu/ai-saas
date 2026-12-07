@@ -384,7 +384,7 @@ Every screen follows this. Agents don't pick their own style.
 | Overall | Black and white with one accent, #6A7EFC, on primary buttons and active states (near-black text on it); glass effects (blurred, translucent panels) |
 | Landing page | Dark, with simple motion: subtle entrance and scroll animations |
 | Dashboard | Dark by default, light via a toggle (remembered in a cookie, no flash on load); monochrome plus the accent on primary buttons, the active sidebar item and project tab, the focus ring and the usage meter; glass panels |
-| Sign-in / sign-up | Clerk's default look |
+| Sign-in / sign-up | Dark, like the landing page; Clerk's components themed from our tokens |
 | Tokens | One set of design tokens (colors, radius, shadows, blur) shared by every page |
 | States | Empty, loading and error states on every screen |
 | Responsive | Works down to 375 px wide |

@@ -4,48 +4,32 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "../ui/cn";
 import { NavIcon } from "./nav-icon";
-import { NAV_ITEMS, isActive, navHref } from "./nav-items";
+import { NAV_ITEMS, isActive } from "./nav-items";
 
 const itemBase = "flex h-10 items-center gap-3 rounded-control px-3 text-sm";
 
-/**
- * The dashboard navigation. Built sections are links; the rest are disabled with a "Soon" tag.
- * Per-project links point at the project in the URL, or /dashboard when none is selected.
- */
+/** The dashboard's account-level sections: Projects and Billing. */
 export function NavList({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
 
   return (
     <ul className="flex flex-col gap-1">
       {NAV_ITEMS.map((item) => {
-        const href = navHref(item, pathname);
-        if (!href) {
-          return (
-            <li key={item.label}>
-              <span aria-disabled="true" className={cn(itemBase, "cursor-not-allowed text-muted")}>
-                <NavIcon name={item.icon} />
-                <span className="flex-1">{item.label}</span>
-                <span className="rounded-pill border border-border px-2 py-0.5 text-[11px] font-medium leading-none">
-                  Soon
-                </span>
-              </span>
-            </li>
-          );
-        }
-
         const active = isActive(item, pathname);
         return (
           <li key={item.label}>
             <Link
-              href={href}
+              href={item.href}
               aria-current={active ? "page" : undefined}
               onClick={onNavigate}
               className={cn(
                 itemBase,
-                "font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ring",
+                "relative font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ring",
+                // A short bar on the left edge grows in on hover (transform only, motion-safe).
+                "before:absolute before:top-1/2 before:left-1 before:h-4 before:w-0.5 before:-translate-y-1/2 before:scale-y-0 before:rounded-pill before:bg-foreground before:opacity-0 motion-safe:before:transition-[transform,opacity] motion-safe:before:duration-200",
                 active
-                  ? "bg-primary text-primary-foreground shadow-glass"
-                  : "text-foreground hover:bg-surface",
+                  ? "bg-accent text-accent-foreground shadow-glass"
+                  : "text-foreground hover:bg-surface-hover hover:before:scale-y-100 hover:before:opacity-60",
               )}
             >
               <NavIcon name={item.icon} />

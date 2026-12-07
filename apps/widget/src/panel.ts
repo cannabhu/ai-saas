@@ -5,7 +5,7 @@ import {
   type LoaderMessage,
   type WidgetConfig,
 } from "@askwell/shared";
-import type { RenderedButton } from "./button";
+import { FONT_STACK, type RenderedButton } from "./button";
 
 /** Gap between the button and the panel, and the panel's max size. */
 const GAP = 60;
@@ -42,7 +42,7 @@ export const PANEL_STYLES = `
 .badge {
   min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box;
   border-radius: 9999px; background: #e11d48; color: #fff;
-  font: 600 12px/20px system-ui, sans-serif; text-align: center;
+  font: 600 12px/20px ${FONT_STACK}; text-align: center;
 }
 .badge[hidden] { display: none; }
 `;

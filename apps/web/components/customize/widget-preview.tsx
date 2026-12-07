@@ -5,6 +5,13 @@ import { APP_NAME, type WidgetConfig } from "@askwell/shared";
 import { Button } from "../ui/button";
 import { textColorFor } from "./text-color";
 
+/**
+ * The real widget's font stack (apps/widget/src/button.ts, PBC-T07): named system
+ * fonts, then sans-serif. No `system-ui`, which can resolve to a monospace font on Linux.
+ */
+export const WIDGET_FONT_STACK =
+  '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Liberation Sans", sans-serif';
+
 // The same sizes as the real widget (apps/widget/src/button.ts and panel.ts).
 const OFFSET = 20;
 const GAP = 60;
@@ -150,7 +157,7 @@ export function WidgetPreview({ config }: { config: WidgetConfig }) {
             background: config.buttonColor,
             color: textColor,
             maxWidth: `calc(100% - ${OFFSET * 2}px)`,
-            font: '500 15px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+            font: `500 15px/1 ${WIDGET_FONT_STACK}`,
             boxShadow: "0 8px 24px rgba(0, 0, 0, 0.18)",
           }}
           className="absolute inline-flex h-12 items-center gap-2 rounded-pill px-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"

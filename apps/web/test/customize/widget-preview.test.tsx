@@ -83,3 +83,11 @@ describe("WidgetPreview", () => {
     expect(document.querySelector("[data-testid=preview-panel] img")).toBeNull();
   });
 });
+
+describe("preview font", () => {
+  it("uses the real widget's font stack, without system-ui", async () => {
+    const { WIDGET_FONT_STACK } = await import("../../components/customize/widget-preview");
+    expect(WIDGET_FONT_STACK).not.toMatch(/system-ui/);
+    expect(WIDGET_FONT_STACK.trim().endsWith("sans-serif")).toBe(true);
+  });
+});

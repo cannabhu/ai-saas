@@ -6,6 +6,9 @@
  * (bg-background, text-foreground, bg-glass, border-border, rounded-panel,
  * shadow-glass, backdrop-blur-glass, ...). Never hardcode a color in a component.
  *
+ * Black and white, plus one accent (#6A7EFC) for primary buttons, active states,
+ * the focus ring and the usage meter. Nowhere else.
+ *
  * Two sets share the same names:
  * - light (default, :root): the dashboard.
  * - dark (`.dark` or `[data-theme="dark"]` on any ancestor): the landing page.
@@ -27,9 +30,17 @@
   --aw-overlay: rgb(10 10 10 / 0.3);
   --aw-primary: #0a0a0a;
   --aw-primary-foreground: #fafafa;
-  --aw-ring: rgb(10 10 10 / 0.35);
+  --aw-ring: #6a7efc;
+  /* The one accent (§13): primary buttons and active states only. Near-black text on it: 5.7:1. */
+  --aw-accent: #6a7efc;
+  --aw-accent-hover: #7f90fd;
+  --aw-accent-foreground: #0a0a0a;
   --aw-backdrop-1: rgb(10 10 10 / 0.06);
   --aw-backdrop-2: rgb(10 10 10 / 0.04);
+  /* Motion kit: the cursor spotlight and the tilt-card glare. */
+  --aw-spotlight: rgb(10 10 10 / 0.04);
+  --aw-spotlight-strong: rgb(10 10 10 / 0.07);
+  --aw-glare: rgb(255 255 255 / 0.5);
 
   --aw-shadow-glass: 0 1px 0 rgb(255 255 255 / 0.7) inset, 0 8px 32px rgb(0 0 0 / 0.06);
   --aw-shadow-elevated: 0 1px 0 rgb(255 255 255 / 0.7) inset, 0 16px 48px rgb(0 0 0 / 0.14);
@@ -52,9 +63,15 @@
   --aw-overlay: rgb(0 0 0 / 0.55);
   --aw-primary: #fafafa;
   --aw-primary-foreground: #0a0a0a;
-  --aw-ring: rgb(255 255 255 / 0.4);
+  --aw-ring: #6a7efc;
+  --aw-accent: #6a7efc;
+  --aw-accent-hover: #7f90fd;
+  --aw-accent-foreground: #0a0a0a;
   --aw-backdrop-1: rgb(255 255 255 / 0.08);
   --aw-backdrop-2: rgb(255 255 255 / 0.05);
+  --aw-spotlight: rgb(255 255 255 / 0.05);
+  --aw-spotlight-strong: rgb(255 255 255 / 0.12);
+  --aw-glare: rgb(255 255 255 / 0.1);
 
   --aw-shadow-glass: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 8px 32px rgb(0 0 0 / 0.5);
   --aw-shadow-elevated: 0 1px 0 rgb(255 255 255 / 0.08) inset, 0 16px 48px rgb(0 0 0 / 0.7);
@@ -77,6 +94,9 @@
   --color-primary: var(--aw-primary);
   --color-primary-foreground: var(--aw-primary-foreground);
   --color-ring: var(--aw-ring);
+  --color-accent: var(--aw-accent);
+  --color-accent-hover: var(--aw-accent-hover);
+  --color-accent-foreground: var(--aw-accent-foreground);
 
   --shadow-glass: var(--aw-shadow-glass);
   --shadow-elevated: var(--aw-shadow-elevated);

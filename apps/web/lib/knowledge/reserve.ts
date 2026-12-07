@@ -2,6 +2,7 @@ import "server-only";
 import { PLAN_LIMITS, type KnowledgeSourceType, type Plan } from "@askwell/shared";
 import type { ServiceClient } from "../supabase";
 import { KNOWLEDGE_BUCKET } from "./process-source";
+import { queueStorageCleanup, retryStorageCleanup } from "./storage-cleanup";
 
 export type Reservation = { accepted: true; sourceId: string } | { accepted: false };
 
@@ -11,7 +12,9 @@ export type Reservation = { accepted: true; sourceId: string } | { accepted: fal
  * plan the server read; the function counts and inserts under a lock.
  *
  * Uploads not finalized within 2 hours are reclaimed and their keys come back;
- * they are deleted from Storage here (a failure is logged, never fatal).
+ * they are deleted from Storage here. A failed delete is queued in storage_cleanup,
+ * and queued deletes from earlier requests are retried alongside the reservation.
+ * Neither ever changes the answer.
  */
 export async function reserveSource(
   db: ServiceClient,
@@ -24,15 +27,18 @@ export async function reserveSource(
     plan: Plan;
   },
 ): Promise<Reservation> {
-  const { data, error } = await db.rpc("reserve_knowledge_source", {
-    p_project_id: input.projectId,
-    p_title: input.title,
-    p_type: input.type,
-    // The SQL parameter is nullable text (pasted text has no file); the generated
-    // type can't express that.
-    p_storage_key: input.storageKey as string,
-    p_max_sources: PLAN_LIMITS[input.plan].knowledgeSources,
-  });
+  const [, { data, error }] = await Promise.all([
+    retryStorageCleanup(db),
+    db.rpc("reserve_knowledge_source", {
+      p_project_id: input.projectId,
+      p_title: input.title,
+      p_type: input.type,
+      // The SQL parameter is nullable text (pasted text has no file); the generated
+      // type can't express that.
+      p_storage_key: input.storageKey as string,
+      p_max_sources: PLAN_LIMITS[input.plan].knowledgeSources,
+    }),
+  ]);
   if (error) throw error;
   const row = data?.[0];
   if (!row) throw new Error("reserve_knowledge_source returned no row.");
@@ -44,15 +50,16 @@ export async function reserveSource(
 }
 
 /**
- * Deletes files from the knowledge bucket, best effort: logs a failure (keys only)
- * and carries on. Only for files whose source row is already gone (reclaimed
- * reservations); use `removeFilesOrThrow` while a row still records the key.
+ * Deletes files from the knowledge bucket, best effort: a failure queues the keys in
+ * storage_cleanup for a later retry (and only logs if even that fails), then carries
+ * on. Only for files whose source row is already gone (reclaimed reservations); use
+ * `removeFilesOrThrow` while a row still records the key.
  */
 export async function removeFiles(db: ServiceClient, keys: readonly string[]): Promise<void> {
   try {
     await removeFilesOrThrow(db, keys);
   } catch (error) {
-    console.error("Knowledge files not deleted", { keys, error: errorName(error) });
+    await queueStorageCleanup(db, KNOWLEDGE_BUCKET, keys, error);
   }
 }
 

@@ -214,6 +214,37 @@ export type Database = {
           },
         ]
       }
+      storage_cleanup: {
+        Row: {
+          attempts: number
+          bucket: string
+          created_at: string
+          id: string
+          key: string
+          last_error: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          bucket: string
+          created_at?: string
+          id?: string
+          key: string
+          last_error?: string | null
+          updated_at?: string
+        }
+        Update: {
+          attempts?: number
+          bucket?: string
+          created_at?: string
+          id?: string
+          key?: string
+          last_error?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       widget_configs: {
         Row: {
           animation: string
@@ -258,6 +289,19 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      claim_storage_cleanup: {
+        Args: {
+          p_lease_seconds: number
+          p_limit: number
+          p_max_attempts: number
+        }
+        Returns: {
+          attempts: number
+          bucket: string
+          id: string
+          key: string
+        }[]
+      }
       consume_message: {
         Args: { p_monthly_limit: number; p_project_id: string }
         Returns: {

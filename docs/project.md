@@ -75,6 +75,7 @@ The whole product in one flow. When this works end to end, the product is done.
 
 |                                | Free         | Pro                  |
 | ------------------------------ | ------------ | -------------------- |
+| Price                          | $0           | $25/month            |
 | Projects                       | 1            | 5                    |
 | Messages / month (per project) | 100          | 2,000                |
 | Knowledge sources (per project, files + pasted text) | 3 | 25 |
@@ -120,6 +121,7 @@ The whole product in one flow. When this works end to end, the product is done.
 | Actions   | List, create, rename, delete                                              |
 | On create | Generate `public_key` (`pk_` + random), create default widget config      |
 | Limit     | Free: 1 project. Pro: 5. Checked on the server.                           |
+| Hub       | Opening a project shows its header and tabs: Overview, Knowledge, Conversations, Customize, Install, Usage (`/dashboard/projects/[id]/<section>`). The sidebar keeps only Projects and Billing. |
 | Done when | Owner sees only their own projects; the second project on Free is refused |
 
 ### 6.4 Knowledge
@@ -227,7 +229,7 @@ Two parts: a small loader script + an iframe.
 
 | Item      | Detail                                                                               |
 | --------- | ------------------------------------------------------------------------------------ |
-| Shown     | Messages used this month / limit, per project                                        |
+| Shown     | Messages used this month / limit, in each project's Usage tab (`/dashboard/usage` redirects to `/dashboard`) |
 | Reset     | Monthly (`period_start`)                                                             |
 | Done when | Count goes up for each accepted message; at the limit, the widget shows the quota message |
 
@@ -380,10 +382,10 @@ Every screen follows this. Agents don't pick their own style.
 
 | Area | Look |
 |---|---|
-| Overall | Black and white, with glass effects (blurred, translucent panels) |
+| Overall | Black and white with one accent, #6A7EFC, on primary buttons and active states (near-black text on it); glass effects (blurred, translucent panels) |
 | Landing page | Dark, with simple motion: subtle entrance and scroll animations |
-| Dashboard | Light, monochrome, glass panels |
-| Sign-in / sign-up | Clerk's default look |
+| Dashboard | Dark by default, light via a toggle (remembered in a cookie, no flash on load); monochrome plus the accent on primary buttons, the active sidebar item and project tab, the focus ring and the usage meter; glass panels |
+| Sign-in / sign-up | Dark, like the landing page; Clerk's components themed from our tokens |
 | Tokens | One set of design tokens (colors, radius, shadows, blur) shared by every page |
 | States | Empty, loading and error states on every screen |
 | Responsive | Works down to 375 px wide |

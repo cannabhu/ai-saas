@@ -64,6 +64,20 @@ describe("Install page", () => {
     expect(steps.textContent).toContain("</body>");
   });
 
+  it("the Copy button is the prominent (primary) one and shows a check once copied", async () => {
+    await renderPage();
+    const button = screen.getByRole("button", { name: "Copy" });
+    expect(button.className).toContain("bg-accent");
+    expect(button.dataset.state).toBe("idle");
+    await act(async () => {
+      fireEvent.click(button);
+    });
+    const copied = screen.getByRole("button", { name: "Copied" });
+    expect(copied.dataset.state).toBe("copied");
+    expect(copied.textContent).toBe("Copied");
+    expect(screen.getByRole("status").textContent).toBe("Copied to clipboard");
+  });
+
   it("copies the exact snippet and says Copied", async () => {
     await renderPage();
     await act(async () => {

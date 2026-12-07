@@ -1,3 +1,10 @@
+/** Any origin may load the loader: it's public, and carries no credentials. */
+export const WIDGET_CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, OPTIONS",
+  "Access-Control-Max-Age": "86400",
+} as const;
+
 export const WIDGET_HEADERS = {
   "Content-Type": "application/javascript; charset=utf-8",
   "Access-Control-Allow-Origin": "*",

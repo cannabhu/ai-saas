@@ -139,3 +139,25 @@ describe("planSummary", () => {
     expect(planSummary("pro")).toContain("fully customizable widget with no badge");
   });
 });
+
+describe("billing look", () => {
+  it("frames the pricing table in a panel section titled Plans", async () => {
+    await renderPage();
+    const plans = screen.getByRole("region", { name: "Plans" });
+    expect(plans.contains(screen.getByTestId("pricing-table"))).toBe(true);
+  });
+
+  it("themes Clerk only with our design tokens, never a hardcoded colour", async () => {
+    const { CLERK_APPEARANCE } = await import("../../components/billing/billing-view");
+    for (const [name, value] of Object.entries(CLERK_APPEARANCE.variables)) {
+      if (!name.startsWith("color")) continue;
+      expect(value === "transparent" || /^var\(--aw-[a-z-]+\)$/.test(value)).toBe(true);
+    }
+  });
+
+  it("gives Clerk's primary button (Subscribe) the accent with near-black text", async () => {
+    const { CLERK_APPEARANCE } = await import("../../components/billing/billing-view");
+    expect(CLERK_APPEARANCE.variables.colorPrimary).toBe("var(--aw-accent)");
+    expect(CLERK_APPEARANCE.variables.colorPrimaryForeground).toBe("var(--aw-accent-foreground)");
+  });
+});

@@ -1,6 +1,6 @@
 import { PUBLIC_KEY_PREFIX } from "@askwell/shared";
 import { Panel } from "../ui";
-import { Reveal } from "./reveal";
+import { Reveal } from "../motion";
 import { Section } from "./section";
 
 /** A sample install tag. The real one, with the project's key, is on the dashboard's Install page. */

@@ -4,6 +4,7 @@ import { useId, useState, type FormEvent } from "react";
 import type { KnowledgeFileType } from "@askwell/shared";
 import { Dialog } from "../projects/dialog";
 import { Button } from "../ui/button";
+import { FileDropzone } from "./file-dropzone";
 import { FormError } from "./form-error";
 import { FILE_ACCEPT, checkFileInBrowser } from "./messages";
 import type { UploadProgress } from "./upload";
@@ -16,6 +17,8 @@ type UploadFileDialogProps = {
     onProgress: (progress: UploadProgress) => void,
   ) => Promise<string | null>;
   onClose: () => void;
+  /** A file dropped on the page before the dialog opened: it starts chosen (and checked). */
+  initialFile?: File;
 };
 
 function progressText({ step, fraction }: UploadProgress): string {
@@ -30,11 +33,16 @@ const formatSize = (bytes: number) =>
     : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 
 /** Upload a PDF, Markdown or TXT file (≤ 10 MB, checked here first for fast feedback). */
-export function UploadFileDialog({ onUpload, onClose }: UploadFileDialogProps) {
+export function UploadFileDialog({ onUpload, onClose, initialFile }: UploadFileDialogProps) {
   const inputId = useId();
-  const [file, setFile] = useState<File | null>(null);
-  const [type, setType] = useState<KnowledgeFileType | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const initialCheck = initialFile ? checkFileInBrowser(initialFile) : null;
+  const [file, setFile] = useState<File | null>(initialFile ?? null);
+  const [type, setType] = useState<KnowledgeFileType | null>(
+    initialCheck?.ok ? initialCheck.type : null,
+  );
+  const [error, setError] = useState<string | null>(
+    initialCheck && !initialCheck.ok ? initialCheck.message : null,
+  );
   const [progress, setProgress] = useState<UploadProgress | null>(null);
   const pending = progress !== null;
 
@@ -65,28 +73,37 @@ export function UploadFileDialog({ onUpload, onClose }: UploadFileDialogProps) {
       onClose={pending ? () => {} : onClose}
     >
       <form onSubmit={submit} className="flex flex-col gap-4">
-        <label className="flex flex-col gap-1.5 text-sm font-medium" htmlFor={inputId}>
-          File
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor={inputId} className="text-sm font-medium">
+            File
+          </label>
+          <FileDropzone
+            inputId={inputId}
+            disabled={pending}
+            onFile={choose}
+            chosen={
+              file && type ? (
+                <span className="block truncate font-medium" title={file.name}>
+                  {file.name} · {formatSize(file.size)}
+                </span>
+              ) : null
+            }
+          />
           <input
             id={inputId}
             type="file"
             accept={FILE_ACCEPT}
             disabled={pending}
-            className="w-full min-w-0 rounded-control border border-border bg-glass px-3 py-2 text-sm font-normal file:mr-3 file:rounded-control file:border-0 file:bg-surface file:px-2 file:py-1 file:text-sm file:font-medium focus-visible:outline-2 focus-visible:outline-ring"
+            className="sr-only"
             onChange={(event) => choose(event.target.files?.[0])}
           />
-        </label>
-        {file && type ? (
-          <p className="-mt-2 truncate text-xs text-muted" title={file.name}>
-            {file.name} · {formatSize(file.size)}
-          </p>
-        ) : null}
+        </div>
         {progress ? (
           <div role="status" aria-live="polite" className="flex flex-col gap-1.5">
             <p className="text-sm">{progressText(progress)}</p>
             <div className="h-1.5 overflow-hidden rounded-pill bg-surface" aria-hidden="true">
               <div
-                className="h-full rounded-pill bg-foreground transition-[width]"
+                className="h-full rounded-pill bg-foreground motion-safe:transition-[width]"
                 style={{
                   width:
                     progress.step === "preparing"

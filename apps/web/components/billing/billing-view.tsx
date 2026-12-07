@@ -15,10 +15,27 @@ export const BILLING_PATH = "/dashboard/billing";
 /** Where Clerk's checkout "Continue" button sends the owner. */
 export const AFTER_CHECKOUT_PATH = `${BILLING_PATH}?upgrade=pending`;
 
-/** Monochrome, to match the dashboard (docs/project.md §13). */
-const CLERK_APPEARANCE = {
-  variables: { colorPrimary: "#0a0a0a", colorText: "#0a0a0a", borderRadius: "0.625rem" },
-};
+/**
+ * Clerk's components drawn from our design tokens, so they follow the dashboard's
+ * light or dark theme (docs/project.md §13) with no colour of their own. The
+ * pricing table sits on our glass panel, so its own background is transparent.
+ */
+export const CLERK_APPEARANCE = {
+  variables: {
+    // Subscribe is a primary button: the accent with near-black text, like ours (UPD-T05).
+    colorPrimary: "var(--aw-accent)",
+    colorPrimaryForeground: "var(--aw-accent-foreground)",
+    colorForeground: "var(--aw-foreground)",
+    colorMutedForeground: "var(--aw-muted)",
+    colorBackground: "var(--aw-glass-strong)",
+    colorInput: "var(--aw-surface)",
+    colorInputForeground: "var(--aw-foreground)",
+    colorNeutral: "var(--aw-foreground)",
+    colorBorder: "var(--aw-border)",
+    colorShadow: "transparent",
+    borderRadius: "0.625rem",
+  },
+} as const;
 
 type BillingViewProps = {
   /** From `accounts.plan`, read on the server. */
@@ -44,11 +61,11 @@ export function BillingView({ plan, upgradePending }: BillingViewProps) {
         <p className="text-sm text-muted">Your plan, upgrades and your subscription.</p>
       </div>
 
-      <Panel as="section" aria-labelledby="current-plan" className="flex flex-col gap-4 p-5">
+      <Panel as="section" aria-labelledby="current-plan" className="flex flex-col gap-4 p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-1">
             <p className="text-xs font-medium tracking-wide text-muted uppercase">Current plan</p>
-            <h2 id="current-plan" className="text-xl font-semibold tracking-tight">
+            <h2 id="current-plan" className="text-2xl font-semibold tracking-tight">
               {PLAN_NAMES[plan]}
             </h2>
             <p className="text-sm text-muted">{planSummary(plan)}</p>
@@ -87,18 +104,30 @@ export function BillingView({ plan, upgradePending }: BillingViewProps) {
         </Panel>
       ) : null}
 
-      <section aria-labelledby="plans-heading" className="flex flex-col gap-3">
-        <h2 id="plans-heading" className="text-lg font-semibold tracking-tight">
-          Plans
-        </h2>
+      <Panel
+        as="section"
+        aria-labelledby="plans-heading"
+        className="flex flex-col gap-4 p-5 sm:p-6"
+      >
+        <div className="flex flex-col gap-1">
+          <h2 id="plans-heading" className="text-lg font-semibold tracking-tight">
+            Plans
+          </h2>
+          <p className="text-sm text-muted">
+            Payments are handled by Clerk. You can cancel any time; Pro stays on until the end of
+            the paid month.
+          </p>
+        </div>
         <PricingTable
           for="user"
           newSubscriptionRedirectUrl={AFTER_CHECKOUT_PATH}
           appearance={CLERK_APPEARANCE}
           checkoutProps={{ appearance: CLERK_APPEARANCE }}
-          fallback={<LoadingState label="Loading plans…" />}
+          fallback={
+            <LoadingState label="Loading plans…" className="border-0 bg-transparent shadow-none" />
+          }
         />
-      </section>
+      </Panel>
     </div>
   );
 }

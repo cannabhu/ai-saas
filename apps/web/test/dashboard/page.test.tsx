@@ -48,7 +48,8 @@ async function renderPage(search: { new?: string } = {}) {
 describe("dashboard projects page", () => {
   it("shows the empty state with an enabled Create project button", async () => {
     await renderPage();
-    expect(screen.getByRole("heading", { name: "No projects yet" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Create your first project" })).toBeTruthy();
+    expect(screen.getByRole("list", { name: "How it works" }).children).toHaveLength(3);
     const button = screen.getByRole("button", { name: "Create project" }) as HTMLButtonElement;
     expect(button.disabled).toBe(false);
   });
@@ -57,7 +58,9 @@ describe("dashboard projects page", () => {
     rows.value = [ROW];
     await renderPage();
     expect(screen.getByRole("heading", { name: "Acme docs" })).toBeTruthy();
-    expect(screen.getByText("12 messages this month")).toBeTruthy();
+    const card = screen.getByRole("article", { name: "Acme docs" });
+    expect(card.textContent).toContain("12 messages this month");
+    expect(card.textContent).toContain("Created5 Dec 2026");
     expect(screen.getByRole("link", { name: "Open Acme docs" }).getAttribute("href")).toBe(
       `/dashboard/projects/${ROW.id}`,
     );
@@ -65,10 +68,10 @@ describe("dashboard projects page", () => {
     expect(screen.getByRole("button", { name: "Delete Acme docs" })).toBeTruthy();
   });
 
-  it("keeps Create visible on Free with one project (the server decides the limit)", async () => {
+  it("keeps New project visible on Free with one project (the server decides the limit)", async () => {
     rows.value = [ROW];
     await renderPage();
-    const button = screen.getByRole("button", { name: "Create project" }) as HTMLButtonElement;
+    const button = screen.getByRole("button", { name: "New project" }) as HTMLButtonElement;
     expect(button.disabled).toBe(false);
   });
 

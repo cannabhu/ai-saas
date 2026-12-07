@@ -1,8 +1,9 @@
 import { Panel } from "../ui/panel";
 import { Brand } from "./brand";
 import { NavList } from "./nav-list";
+import { SidebarFooter } from "./sidebar-footer";
 
-/** The desktop sidebar (768 px and wider). */
+/** The desktop sidebar (768 px and wider): brand and sections on top, toggle and account pinned below. */
 export function Sidebar() {
   return (
     <Panel
@@ -15,6 +16,7 @@ export function Sidebar() {
       <nav aria-label="Dashboard">
         <NavList />
       </nav>
+      <SidebarFooter />
     </Panel>
   );
 }

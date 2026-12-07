@@ -23,8 +23,14 @@ export function clerkAppearance(theme: Theme) {
       colorRing: "var(--aw-ring)",
     },
     elements: {
-      // The browser's own form controls and scrollbars in the popover follow the theme too.
-      userButtonPopoverCard: theme === "dark" ? "[color-scheme:dark]" : "[color-scheme:light]",
+      // Our raised-panel edge and shadow, so the popover stands off the page in both
+      // themes; the browser's own controls and scrollbars follow the theme too. A style
+      // object, not class names: Clerk's own card styles would win over our utilities.
+      userButtonPopoverCard: {
+        border: "1px solid var(--aw-border-strong)",
+        boxShadow: "var(--aw-shadow-elevated)",
+        colorScheme: theme,
+      },
     },
   };
 }

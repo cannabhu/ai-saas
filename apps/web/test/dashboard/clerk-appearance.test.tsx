@@ -31,9 +31,14 @@ describe("clerkAppearance", () => {
     }
   });
 
-  it("sets the popover's colour scheme to the theme", () => {
-    expect(clerkAppearance("dark").elements.userButtonPopoverCard).toBe("[color-scheme:dark]");
-    expect(clerkAppearance("light").elements.userButtonPopoverCard).toBe("[color-scheme:light]");
+  it("gives the popover our raised edge (tokens) and the theme's colour scheme", () => {
+    for (const theme of ["dark", "light"] as const) {
+      expect(clerkAppearance(theme).elements.userButtonPopoverCard).toEqual({
+        border: "1px solid var(--aw-border-strong)",
+        boxShadow: "var(--aw-shadow-elevated)",
+        colorScheme: theme,
+      });
+    }
   });
 });
 

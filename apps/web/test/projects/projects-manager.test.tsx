@@ -63,7 +63,7 @@ describe("ProjectsManager", () => {
       ),
     );
     render(<ProjectsManager projects={[PROJECT]} plan="free" />);
-    fireEvent.click(screen.getByRole("button", { name: "Create project" }));
+    fireEvent.click(screen.getByRole("button", { name: "New project" }));
     await submitName("Second", "Create project");
 
     expect(screen.getByRole("alert").textContent).toBe(
@@ -78,16 +78,16 @@ describe("ProjectsManager", () => {
       Response.json({ error: { code: "plan_limit", message: "x" } }, { status: 403 }),
     );
     render(<ProjectsManager projects={[PROJECT]} plan="pro" />);
-    fireEvent.click(screen.getByRole("button", { name: "Create project" }));
+    fireEvent.click(screen.getByRole("button", { name: "New project" }));
     await submitName("Sixth", "Create project");
     expect(screen.getByRole("alert").textContent).toBe(
       "Pro includes up to 5 projects. Delete one to create another.",
     );
   });
 
-  it("does not decide the limit in the client: Create stays enabled on Free with 1 project", () => {
+  it("does not decide the limit in the client: New project stays enabled on Free with 1 project", () => {
     render(<ProjectsManager projects={[PROJECT]} plan="free" />);
-    const button = screen.getByRole("button", { name: "Create project" }) as HTMLButtonElement;
+    const button = screen.getByRole("button", { name: "New project" }) as HTMLButtonElement;
     expect(button.disabled).toBe(false);
   });
 

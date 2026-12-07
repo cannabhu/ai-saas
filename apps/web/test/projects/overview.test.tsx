@@ -122,6 +122,18 @@ describe("project overview", () => {
     );
   });
 
+  it("makes the main CTA subtly magnetic and reveals the stat cards in a short stagger", async () => {
+    const { container } = await renderPage();
+    const cta = screen.getByRole("link", { name: "Get the snippet" });
+    expect(cta.closest("[data-magnetic]")?.getAttribute("data-magnetic")).toBe("subtle");
+    const glance = screen.getByRole("list", { name: "At a glance" });
+    const delays = [...glance.querySelectorAll<HTMLElement>(":scope > li > [data-visible]")].map(
+      (el) => el.style.transitionDelay,
+    );
+    expect(delays).toEqual(["", "60ms", "120ms", "180ms"]);
+    expect(container.querySelectorAll("[data-magnetic]")).toHaveLength(1);
+  });
+
   it("links the snippet shortcut to Install and quick links to every tab", async () => {
     await renderPage();
     expect(screen.getByRole("link", { name: "Get the snippet" }).getAttribute("href")).toBe(

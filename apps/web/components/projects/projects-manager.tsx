@@ -1,15 +1,15 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { Plan, Project } from "@askwell/shared";
-import { Button, buttonClasses } from "../ui/button";
-import { EmptyState } from "../ui/empty-state";
+import { CursorSpotlight, MagneticButton, Reveal } from "../motion";
+import { Button } from "../ui/button";
 import { Panel } from "../ui/panel";
 import { notifyProjectsChanged, projectsApi } from "./api";
 import { DeleteProjectDialog } from "./delete-project-dialog";
 import { projectErrorMessage } from "./messages";
+import { ProjectCard } from "./project-card";
 import { ProjectFormDialog } from "./project-form-dialog";
 
 type DialogState =
@@ -23,7 +23,21 @@ type ProjectsManagerProps = {
   plan: Plan;
   /** Open the create dialog on load (the switcher's "New project" link). */
   startCreating?: boolean;
+  /** The server's "now" (ISO): each card's month count uses it. */
+  now?: string;
 };
+
+/** Delay between cards as the grid reveals, capped so a long list doesn't lag. */
+export const REVEAL_STAGGER_MS = 60;
+const REVEAL_MAX_DELAY_MS = 300;
+export const revealDelay = (index: number) =>
+  Math.min(index * REVEAL_STAGGER_MS, REVEAL_MAX_DELAY_MS);
+
+const STEPS = [
+  "Name it after the website it's for.",
+  "Add what your bot should know.",
+  "Paste one line of code on your site.",
+];
 
 const FolderIcon = (
   <svg
@@ -43,7 +57,12 @@ const FolderIcon = (
  * The Projects page: list, create, rename, delete. The server decides every limit;
  * after a change the page reloads its data (router.refresh) and the switcher is told.
  */
-export function ProjectsManager({ projects, plan, startCreating = false }: ProjectsManagerProps) {
+export function ProjectsManager({
+  projects,
+  plan,
+  startCreating = false,
+  now = new Date().toISOString(),
+}: ProjectsManagerProps) {
   const router = useRouter();
   const [dialog, setDialog] = useState<DialogState>(
     startCreating ? { kind: "create" } : { kind: "none" },
@@ -77,9 +96,7 @@ export function ProjectsManager({ projects, plan, startCreating = false }: Proje
     return null;
   }
 
-  const createButton = (
-    <Button onClick={() => setDialog({ kind: "create" })}>Create project</Button>
-  );
+  const openCreate = () => setDialog({ kind: "create" });
 
   return (
     <div className="flex flex-col gap-6">
@@ -88,59 +105,61 @@ export function ProjectsManager({ projects, plan, startCreating = false }: Proje
           <h1 className="text-2xl font-semibold tracking-tight">Projects</h1>
           <p className="text-sm text-muted">Each project is one chat widget for one website.</p>
         </div>
-        {projects.length > 0 ? createButton : null}
+        {projects.length > 0 ? (
+          <MagneticButton strength="subtle">
+            <Button onClick={openCreate}>New project</Button>
+          </MagneticButton>
+        ) : null}
       </div>
 
       {projects.length === 0 ? (
-        <EmptyState
-          title="No projects yet"
-          description="Create a project, add what your bot should know, and put it on your website."
-          icon={FolderIcon}
-          action={createButton}
-        />
+        <Reveal>
+          <CursorSpotlight intensity="subtle" className="rounded-panel">
+            <Panel
+              as="section"
+              aria-label="Create your first project"
+              className="flex flex-col items-center gap-3 px-6 py-12 text-center"
+            >
+              <div className="mb-1 flex size-12 items-center justify-center rounded-pill border border-border bg-surface text-muted">
+                {FolderIcon}
+              </div>
+              <h2 className="text-xl font-semibold tracking-tight">Create your first project</h2>
+              <p className="max-w-sm text-sm text-muted">
+                A project is one chat widget for one website. It takes about a minute.
+              </p>
+              <ol className="mt-2 flex flex-col gap-2 text-left text-sm" aria-label="How it works">
+                {STEPS.map((step, index) => (
+                  <li key={step} className="flex items-start gap-3">
+                    <span
+                      aria-hidden="true"
+                      className="flex size-6 shrink-0 items-center justify-center rounded-pill border border-border-strong text-xs font-semibold tabular-nums"
+                    >
+                      {index + 1}
+                    </span>
+                    <span className="pt-0.5">{step}</span>
+                  </li>
+                ))}
+              </ol>
+              <div className="mt-3">
+                <MagneticButton strength="subtle">
+                  <Button onClick={openCreate}>Create project</Button>
+                </MagneticButton>
+              </div>
+            </Panel>
+          </CursorSpotlight>
+        </Reveal>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-label="Your projects">
-          {projects.map((project) => (
+          {projects.map((project, index) => (
             <li key={project.id}>
-              <Panel as="article" className="flex h-full flex-col gap-4 p-4">
-                <div className="flex min-w-0 flex-col gap-1">
-                  <h2
-                    className="truncate text-base font-semibold tracking-tight"
-                    title={project.name}
-                  >
-                    {project.name}
-                  </h2>
-                  <p className="text-xs text-muted">
-                    {project.messagesUsed.toLocaleString("en-US")} message
-                    {project.messagesUsed === 1 ? "" : "s"} this month
-                  </p>
-                </div>
-                <div className="mt-auto flex flex-wrap gap-2">
-                  <Link
-                    href={`/dashboard/projects/${project.id}`}
-                    className={buttonClasses("primary", "sm")}
-                    aria-label={`Open ${project.name}`}
-                  >
-                    Open
-                  </Link>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    aria-label={`Rename ${project.name}`}
-                    onClick={() => setDialog({ kind: "rename", project })}
-                  >
-                    Rename
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={`Delete ${project.name}`}
-                    onClick={() => setDialog({ kind: "delete", project })}
-                  >
-                    Delete
-                  </Button>
-                </div>
-              </Panel>
+              <Reveal delay={revealDelay(index)} className="h-full">
+                <ProjectCard
+                  project={project}
+                  now={now}
+                  onRename={() => setDialog({ kind: "rename", project })}
+                  onDelete={() => setDialog({ kind: "delete", project })}
+                />
+              </Reveal>
             </li>
           ))}
         </ul>

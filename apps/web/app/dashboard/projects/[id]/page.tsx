@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { notFound, unstable_rethrow } from "next/navigation";
 import { projectIdParamsSchema, type Plan } from "@askwell/shared";
 import { NavIcon } from "../../../../components/dashboard/nav-icon";
+import { MagneticButton, Reveal } from "../../../../components/motion";
 import { PROJECT_TABS, projectTabHref } from "../../../../components/dashboard/project-tabs";
 import { projectHref } from "../../../../components/dashboard/project-path";
 import { buttonClasses, ErrorState, Panel } from "../../../../components/ui";
@@ -94,6 +95,7 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
     <div className="flex flex-col gap-6">
       <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="At a glance">
         <Stat
+          index={0}
           label="Messages this month"
           value={
             <>
@@ -106,6 +108,7 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
           linkLabel="View usage"
         />
         <Stat
+          index={1}
           label="Knowledge sources"
           value={number(sources)}
           note={
@@ -119,6 +122,7 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
           linkLabel="Manage knowledge"
         />
         <Stat
+          index={2}
           label="Conversations"
           value={number(conversations)}
           note={conversations === 0 ? "None yet" : "All time"}
@@ -126,6 +130,7 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
           linkLabel="Read conversations"
         />
         <Stat
+          index={3}
           label="Plan"
           value={
             <span className="rounded-pill border border-border-strong px-2.5 py-0.5 text-sm font-semibold">
@@ -145,9 +150,11 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
             Copy the install snippet and paste it before the closing body tag.
           </p>
         </div>
-        <Link href={link("install")} className={buttonClasses("primary")}>
-          Get the snippet
-        </Link>
+        <MagneticButton strength="subtle" className="self-start sm:self-auto">
+          <Link href={link("install")} className={buttonClasses("primary")}>
+            Get the snippet
+          </Link>
+        </MagneticButton>
       </Panel>
 
       <section aria-labelledby="quick-links" className="flex flex-col gap-3">
@@ -175,7 +182,11 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
   );
 }
 
+/** Stat cards reveal one after another, briefly. */
+const STAT_STAGGER_MS = 60;
+
 function Stat(props: {
+  index: number;
   label: string;
   value: ReactNode;
   note: string;
@@ -184,17 +195,19 @@ function Stat(props: {
 }) {
   return (
     <li>
-      <Panel as="article" aria-label={props.label} className="flex h-full flex-col gap-2 p-4">
-        <h2 className="text-sm text-muted">{props.label}</h2>
-        <p className="text-2xl font-semibold tabular-nums tracking-tight">{props.value}</p>
-        <p className="text-xs text-muted">{props.note}</p>
-        <Link
-          href={props.href}
-          className="mt-auto self-start rounded-control text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-        >
-          {props.linkLabel}
-        </Link>
-      </Panel>
+      <Reveal delay={props.index * STAT_STAGGER_MS} className="h-full">
+        <Panel as="article" aria-label={props.label} className="flex h-full flex-col gap-2 p-4">
+          <h2 className="text-sm text-muted">{props.label}</h2>
+          <p className="text-2xl font-semibold tabular-nums tracking-tight">{props.value}</p>
+          <p className="text-xs text-muted">{props.note}</p>
+          <Link
+            href={props.href}
+            className="mt-auto self-start rounded-control text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            {props.linkLabel}
+          </Link>
+        </Panel>
+      </Reveal>
     </li>
   );
 }

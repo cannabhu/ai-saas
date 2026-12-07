@@ -1,20 +1,24 @@
 "use client";
 
 import { UserButton, useUser } from "@clerk/nextjs";
+import { clerkAppearance } from "./clerk-appearance";
+import { useTheme } from "./theme-provider";
 
 /**
  * The account: Clerk's user button, with the owner's name and email beside it.
- * Signing out goes to /sign-in (ClerkProvider's afterSignOutUrl).
+ * Its popover follows the dashboard theme. Signing out goes to /sign-in
+ * (ClerkProvider's afterSignOutUrl).
  */
 export function UserMenu() {
   const { user } = useUser();
+  const { theme } = useTheme();
   const email = user?.primaryEmailAddress?.emailAddress ?? "";
   const name = user?.fullName || email;
 
   return (
     <div data-slot="user-menu" className="flex min-w-0 items-center gap-3 px-2 py-1">
       <div className="flex size-8 shrink-0 items-center justify-center">
-        <UserButton />
+        <UserButton appearance={clerkAppearance(theme)} />
       </div>
       {user ? (
         <div className="min-w-0 flex-1 leading-tight">

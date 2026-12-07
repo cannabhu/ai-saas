@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { clerkAppearance } from "../../components/dashboard/clerk-appearance";
+import { clerkAppearance } from "../../lib/auth/clerk-appearance";
 import { ThemeProvider } from "../../components/dashboard/theme-provider";
 import { ThemeToggle } from "../../components/dashboard/theme-toggle";
 import { UserMenu } from "../../components/dashboard/user-menu";

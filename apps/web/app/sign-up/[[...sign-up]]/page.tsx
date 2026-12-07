@@ -1,9 +1,11 @@
 import { SignUp } from "@clerk/nextjs";
+import { AUTH_APPEARANCE } from "../../../lib/auth/clerk-appearance";
+import { AuthShell } from "../../sign-in/auth-shell";
 
 export default function SignUpPage() {
   return (
-    <main className="flex min-h-screen items-center justify-center p-4">
-      <SignUp />
-    </main>
+    <AuthShell>
+      <SignUp appearance={AUTH_APPEARANCE} />
+    </AuthShell>
   );
 }

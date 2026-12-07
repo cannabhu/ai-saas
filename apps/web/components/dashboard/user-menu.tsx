@@ -1,7 +1,7 @@
 "use client";
 
 import { UserButton, useUser } from "@clerk/nextjs";
-import { clerkAppearance } from "./clerk-appearance";
+import { clerkAppearance } from "../../lib/auth/clerk-appearance";
 import { useTheme } from "./theme-provider";
 
 /**

@@ -53,11 +53,15 @@ export function clerkAppearance(theme: Theme) {
 export const AUTH_APPEARANCE = {
   variables: { ...clerkVariables("accent"), borderRadius: "0.625rem" },
   elements: {
+    // Full width up to Clerk's own 25rem, inside the page's side padding, so the card
+    // never touches the screen edges at 375 px.
+    rootBox: { width: "100%", maxWidth: "25rem" },
     cardBox: {
+      width: "100%",
+      maxWidth: "100%",
       border: "1px solid var(--aw-border-strong)",
       boxShadow: "var(--aw-shadow-elevated)",
       colorScheme: "dark",
-      maxWidth: "100%",
     },
   },
 };

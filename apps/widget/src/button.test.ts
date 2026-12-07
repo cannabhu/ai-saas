@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { DEFAULT_WIDGET_CONFIG, WIDGET_POSITIONS, type WidgetConfig } from "@askwell/shared";
-import { renderButton, textColorFor } from "./button";
+import { FONT_STACK, renderButton, textColorFor } from "./button";
 import { parseConfigResponse } from "./config";
 
 afterEach(() => {
@@ -64,6 +64,26 @@ describe("renderButton", () => {
     expect(document.querySelectorAll("button")).toHaveLength(0);
     expect(getComputedStyle(button).fontSize).not.toBe("40px");
     expect(document.head.querySelectorAll("style")).toHaveLength(1); // only the page's own
+  });
+});
+
+describe("button font", () => {
+  it("sets the widget font on the button and the label themselves, with a sans-serif fallback", () => {
+    const pageStyle = document.createElement("style");
+    pageStyle.textContent = "* { font-family: monospace; } button { font: inherit; }";
+    document.head.appendChild(pageStyle);
+
+    const { root, button } = renderButton(config({ label: "Chat with us" }));
+    const label = root.querySelector<HTMLElement>(".label");
+    expect(label).not.toBeNull();
+    for (const el of [button, label as HTMLElement]) {
+      const family = getComputedStyle(el).fontFamily;
+      expect(family).toContain("sans-serif");
+      expect(family).not.toContain("monospace");
+      expect(family).not.toContain("system-ui");
+    }
+    expect(FONT_STACK.endsWith("sans-serif")).toBe(true);
+    expect(FONT_STACK).not.toContain("system-ui");
   });
 });
 

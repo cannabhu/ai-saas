@@ -5,6 +5,15 @@ export const HOST_ATTRIBUTE = "data-askwell-widget";
 
 const OFFSET = "20px";
 
+/**
+ * The widget's own font stack. Named system fonts first, then generic sans-serif.
+ * No `system-ui`: on Linux it resolves through fontconfig's default font, which can
+ * be a monospace font. Because `system-ui` always matches, the stack then never
+ * falls back to sans-serif.
+ */
+export const FONT_STACK =
+  '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Liberation Sans", sans-serif';
+
 /** Black or white, whichever reads better on the button color. */
 export function textColorFor(hex: string): "#000000" | "#ffffff" {
   const n = Number.parseInt(hex.slice(1), 16);
@@ -31,6 +40,8 @@ function cornerStyles(
 
 // Lives inside the shadow root, so it styles only the widget. `:host { all: initial }`
 // stops inherited host-page styles (font, color, line-height…) from leaking in.
+// The font is set on the button and on the label themselves, so neither relies
+// on inheritance from the host element.
 const STYLES = `
 :host { all: initial; }
 .button {
@@ -43,14 +54,14 @@ const STYLES = `
   max-width: calc(100vw - 40px);
   padding: 0 20px;
   border-radius: 9999px;
-  font: 500 15px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font: 500 15px/1 ${FONT_STACK};
   cursor: pointer;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
   transition: transform 150ms ease;
 }
 .button:hover { transform: translateY(-1px); }
 .button:focus-visible { outline: 3px solid var(--ring); outline-offset: 3px; }
-.label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.label { font: 500 15px/1 ${FONT_STACK}; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .icon { flex: none; width: 18px; height: 18px; fill: currentColor; }
 @media (prefers-reduced-motion: reduce) { .button { transition: none; } .button:hover { transform: none; } }
 `;

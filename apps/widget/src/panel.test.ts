@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_WIDGET_CONFIG, type WidgetConfig } from "@askwell/shared";
-import { renderButton } from "./button";
+import { FONT_STACK, renderButton } from "./button";
 import { attachPanel, type PanelController } from "./panel";
 
 const APP = "https://app.example.test";
@@ -102,6 +102,19 @@ describe("open and close", () => {
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     expect(panel.isOpen).toBe(false);
     expect((button.getRootNode() as ShadowRoot).activeElement).toBe(button);
+  });
+});
+
+describe("unread badge font", () => {
+  it("sets the widget font stack on the badge itself, not system-ui", () => {
+    const { root } = setup();
+    const badge = root.querySelector<HTMLElement>(".badge");
+    if (!badge) throw new Error("no badge");
+    const family = getComputedStyle(badge).fontFamily;
+    expect(family).toContain("sans-serif");
+    expect(family).not.toContain("system-ui");
+    const css = [...root.querySelectorAll("style")].map((el) => el.textContent).join("\n");
+    expect(css).toContain(`12px/20px ${FONT_STACK}`);
   });
 });
 

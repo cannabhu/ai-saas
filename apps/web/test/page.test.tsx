@@ -34,3 +34,26 @@ describe("home page", () => {
     expect(screen.getAllByText(APP_NAME).length).toBeGreaterThan(0);
   });
 });
+
+describe("home page widget", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    document.body.innerHTML = "";
+  });
+
+  it("without LANDING_WIDGET_KEY: the mock only, no widget script", async () => {
+    vi.stubEnv("LANDING_WIDGET_KEY", "");
+    render(await HomePage());
+    expect(screen.getByTestId("widget-mock")).toBeTruthy();
+    expect(screen.queryByTestId("try-the-widget")).toBeNull();
+    expect(document.querySelector('script[src="/widget.js"]')).toBeNull();
+  });
+
+  it("with LANDING_WIDGET_KEY: loads the real widget and points visitors to it", async () => {
+    vi.stubEnv("LANDING_WIDGET_KEY", "pk_abc123");
+    render(await HomePage());
+    expect(screen.getByTestId("try-the-widget")).toBeTruthy();
+    const script = document.querySelector('script[src="/widget.js"]') as HTMLScriptElement;
+    expect(script.dataset.key).toBe("pk_abc123");
+  });
+});

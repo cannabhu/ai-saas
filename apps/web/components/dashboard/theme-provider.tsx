@@ -28,6 +28,8 @@ const BACKDROP =
  * <html> (for the overscroll area and UI portaled to <body>, like the mobile drawer)
  * and removes it when the dashboard unmounts, so pages outside it keep their own look.
  * Setting it only after hydration keeps React from seeing an <html> it didn't render.
+ * `data-canvas` paints the root (html/body, the overscroll area) in the theme from the
+ * first paint with no script: globals.css keys the root's tokens on it with :has().
  */
 export function ThemeProvider({ initial, children }: { initial: Theme; children: ReactNode }) {
   const [theme, setTheme] = useState<Theme>(initial);
@@ -50,7 +52,7 @@ export function ThemeProvider({ initial, children }: { initial: Theme; children:
 
   return (
     <ThemeContext.Provider value={{ theme, toggle }}>
-      <div data-theme={theme} className={`min-h-dvh ${BACKDROP}`}>
+      <div data-theme={theme} data-canvas={theme} className={`min-h-dvh ${BACKDROP}`}>
         {children}
       </div>
     </ThemeContext.Provider>

@@ -25,7 +25,14 @@ describe("home page", () => {
 
   it("uses the dark theme", async () => {
     const { container } = render(await HomePage());
-    expect((container.firstElementChild as HTMLElement).classList.contains("dark")).toBe(true);
+    const page = container.firstElementChild as HTMLElement;
+    expect(page.classList.contains("dark")).toBe(true);
+    // Dark canvas behind the page (overscroll, wide screens), and at least full height
+    // with the footer pushed to the bottom on short screens.
+    expect(page.dataset.canvas).toBe("dark");
+    expect(page.className).toMatch(/\bmin-h-dvh\b/);
+    expect(page.className).toMatch(/\bflex-col\b/);
+    expect(page.querySelector(":scope > main")?.className).toMatch(/\bflex-1\b/);
   });
 
   it("reads the app name from packages/shared", async () => {

@@ -29,13 +29,16 @@ export default async function HomePage() {
   const widgetKey = landingWidgetKey();
 
   return (
-    <div className="dark relative min-h-screen overflow-x-clip bg-background text-foreground">
+    <div
+      data-canvas="dark"
+      className="dark relative flex min-h-dvh flex-col overflow-x-clip bg-background text-foreground"
+    >
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 h-[40rem] bg-[radial-gradient(50rem_30rem_at_50%_-10%,var(--aw-backdrop-1),transparent_70%)]"
       />
       <LandingHeader />
-      <main className="relative">
+      <main className="relative flex-1">
         <Hero />
         <HowItWorks />
         <LiveDemo live={widgetKey !== null} />

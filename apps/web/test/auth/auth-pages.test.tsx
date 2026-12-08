@@ -34,6 +34,8 @@ describe.each([
     expect(shell.classList.contains("dark")).toBe(true);
     expect(shell.className).toContain("bg-background");
     expect(shell.className).toContain("min-h-dvh");
+    // The root's canvas (overscroll, wide-screen margins) is dark too: globals.css.
+    expect(shell.dataset.canvas).toBe("dark");
     expect(shell.innerHTML).toContain("var(--aw-backdrop-1)");
     delete document.documentElement.dataset.theme;
   });

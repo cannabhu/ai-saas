@@ -180,6 +180,8 @@ describe("dashboard theme", () => {
     expect(themed(container)).toBe("dark");
     expect(container.querySelector("[data-theme]")?.className).toContain("min-h-dvh");
     expect(container.querySelector("[data-theme]")?.className).toContain("bg-background");
+    // The root's canvas follows the theme from the server render, with no script.
+    expect(container.querySelector("[data-canvas]")?.getAttribute("data-canvas")).toBe("dark");
     expect(document.documentElement.dataset.theme).toBe("dark");
     expect(container.querySelector("script")).toBeNull();
   });
@@ -189,6 +191,7 @@ describe("dashboard theme", () => {
     const { container } = await renderLayout();
     expect(themed(container)).toBe("light");
     expect(document.documentElement.dataset.theme).toBe("light");
+    expect(container.querySelector("[data-canvas]")?.getAttribute("data-canvas")).toBe("light");
   });
 
   it("toggles, writes the cookie, and removes the <html> theme when the dashboard unmounts", async () => {
@@ -198,6 +201,10 @@ describe("dashboard theme", () => {
     expect(themed(container)).toBe("light");
     expect(document.documentElement.dataset.theme).toBe("light");
     expect(document.cookie).toContain("aw-theme=light");
+    expect(container.querySelector("[data-canvas]")?.getAttribute("data-canvas")).toBe("light");
+    fireEvent.click(within(aside).getByRole("button", { name: "Switch to dark theme" }));
+    expect(container.querySelector("[data-canvas]")?.getAttribute("data-canvas")).toBe("dark");
+    fireEvent.click(within(aside).getByRole("button", { name: "Switch to light theme" }));
     expect(within(aside).getByRole("button", { name: "Switch to dark theme" })).toBeTruthy();
 
     unmount();

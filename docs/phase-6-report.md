@@ -1,6 +1,6 @@
 # Phase 6 report: core flow, responsive sweep, launch checklist
 
-**Result:** all nine steps of the core flow (project.md §2) pass on the e2e-main preview. The responsive sweep found one layout problem, fixed in this PR (the project tab bar at 375 px). Two small items are left for the product owner (see Open).
+**Result:** on the e2e-main preview, eight of the nine core-flow steps (project.md §2) pass in full. Step 3 is partial: everything after sign-up passed, but the sign-up form itself needs one manual check (see the step 3 note). The responsive sweep found one layout problem, fixed in this PR (the project tab bar at 375 px). Two small items are left for the product owner (see Open).
 
 Run on 2026-12-08 with headless Chromium on **e2e-main at `ac25479`**. That is main `436c093` (P6H-T01, T02 and T03 merged), and it has the same tree as main. Preview: `https://ai-saas-git-e2e-main-nuellitys-projects.vercel.app` (dev database).
 
@@ -12,7 +12,7 @@ Screenshots are on the side branch `pr-assets/p6h-t04` (not for merge), in the f
 | --- | --- | --- | --- |
 | 1 | Open the landing page. The app's own chat widget is in the corner. | **Passed** | `LANDING_WIDGET_KEY` is set on the preview to the dev project "Askwell (landing)", which holds `docs/landing-knowledge.md`. The landing loads `/widget.js` and the "Chat with us" button shows bottom right. [step1-landing.png](https://github.com/cannabhu/ai-saas/blob/pr-assets/p6h-t04/p6h-t04/step1-landing.png) |
 | 2 | Ask it a product question. It answers from its knowledge. | **Passed** | "How much is Pro?" → "Pro costs $25 a month." [step2-landing-answer.png](https://github.com/cannabhu/ai-saas/blob/pr-assets/p6h-t04/p6h-t04/step2-landing-answer.png) |
-| 3 | Sign up. Create a project. Upload a product PDF in Knowledge. | **Passed** (see note) | Created "Lumen Shop" in the UI (Create project dialog). Uploaded `lumen-desk-lamp.pdf` (a one-page product guide) with Upload file. It reached **Ready** in about 10 s. [step3-knowledge-ready.png](https://github.com/cannabhu/ai-saas/blob/pr-assets/p6h-t04/p6h-t04/step3-knowledge-ready.png) |
+| 3 | Sign up. Create a project. Upload a product PDF in Knowledge. | **Partial**: form sign-up not run (see note) | Created "Lumen Shop" in the UI (Create project dialog). Uploaded `lumen-desk-lamp.pdf` (a one-page product guide) with Upload file. It reached **Ready** in about 10 s. [step3-knowledge-ready.png](https://github.com/cannabhu/ai-saas/blob/pr-assets/p6h-t04/p6h-t04/step3-knowledge-ready.png) |
 | 4 | Copy the script tag from Install. Paste it into a plain HTML page. The widget appears. | **Passed** | Copy → "Copied". The clipboard held `<script src="https://ai-saas-git-e2e-main-…/widget.js" data-key="pk_…" defer></script>`. I pasted it into a plain page served from another origin (`https://lumen-shop.example`); the chat button appeared. [step4a-install-copied.png](https://github.com/cannabhu/ai-saas/blob/pr-assets/p6h-t04/p6h-t04/step4a-install-copied.png), [step4b-plain-page.png](https://github.com/cannabhu/ai-saas/blob/pr-assets/p6h-t04/p6h-t04/step4b-plain-page.png) |
 | 5 | Ask a question on that page. The answer comes from the PDF. | **Passed** | "How long does the lamp's battery last?" → "The lamp's battery lasts 14 hours on one charge." (14 hours is only in the PDF.) [step5-answer.png](https://github.com/cannabhu/ai-saas/blob/pr-assets/p6h-t04/p6h-t04/step5-answer.png) |
 | 6 | Open Conversations. The chat is there. | **Passed** | After Refresh, the list shows the chat with its first message. [step6-conversations.png](https://github.com/cannabhu/ai-saas/blob/pr-assets/p6h-t04/p6h-t04/step6-conversations.png) |
@@ -22,7 +22,7 @@ Screenshots are on the side branch `pr-assets/p6h-t04` (not for merge), in the f
 
 There were no page errors on the owner's pages during the run.
 
-**Step 3 note: the sign-up form.** The sign-up form sits behind Clerk's bot protection. In an automated browser it shows Cloudflare's "Verify you are human" challenge, which is built to stop scripts, and I didn't try to get past it. The test account was therefore created through Clerk's API and signed in with a one-time ticket; the rest of step 3 used the UI. UPD-T06 checked the form up to the challenge (it submits, and the challenge shows in the dark theme). **Please sign up once by hand on production** (launch checklist, step 8).
+**Step 3 note: the sign-up form.** The sign-up form sits behind Clerk's bot protection. In an automated browser it shows Cloudflare's "Verify you are human" challenge, which is built to stop scripts, and I didn't try to get past it. The test account was therefore created through Clerk's API and signed in with a one-time ticket; the rest of step 3 used the UI. UPD-T06 checked the form up to the challenge (it submits, and the challenge shows in the dark theme). The run didn't complete a sign-up through the form, so **step 3 stays partial until a person signs up by hand on the e2e-main preview** (asked the product owner). The launch checklist repeats this check on production (step 9).
 
 Earlier runs failed on the test script, not the app:
 - The script typed into the widget before the panel was ready, so Send stayed disabled. It now types key by key and waits for Send.
@@ -77,12 +77,14 @@ Do these in order. Each item names where the value comes from; none of the value
 
 1. **Supabase production project.** Create it (free tier).
    - In Authentication → Third-party Auth, add **Clerk** with the production Clerk instance's domain, so Supabase accepts Clerk session tokens (RLS reads `auth.jwt()->>'sub'`).
-2. **Apply every migration, in order,** to the prod project (SQL editor, or `supabase db push` linked to prod):
+2. **Apply every migration, in order,** to the prod project with the Supabase CLI, so each version is recorded in the migration history: `supabase link --project-ref <prod ref>`, then `supabase db push`. It applies, in this order:
    1. `20261205180249_core_schema.sql` (creates the `vector` extension, tables and RLS)
    2. `20261205181353_functions.sql`
    3. `20261205194915_knowledge_bucket.sql` (the private `knowledge` bucket)
    4. `20261207212453_storage_cleanup.sql`
-   Then check that Database → Migrations lists all four, and that Storage has the `knowledge` bucket.
+
+   Don't paste the files into the SQL Editor: that doesn't record the versions, and a later `db push` would try to apply them again. (If you already did, record them with `supabase migration repair --status applied 20261205180249 20261205181353 20261205194915 20261207212453`.)
+   Then check that `supabase migration list` shows all four on the remote, and that Storage has the `knowledge` bucket.
 3. **Clerk production instance.** Set it up:
    - its domain
    - Google sign-in with your own Google OAuth credentials (Clerk requires them in production)
@@ -96,18 +98,20 @@ Do these in order. Each item names where the value comes from; none of the value
    - `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`
    - `NEXT_PUBLIC_APP_URL`: the production URL, so the Install snippet points at it
    - `LANDING_WIDGET_KEY`: set in step 6, once the prod Askwell project exists
-5. **Promote the build.** Merge to `main` (already done for this code), then promote the latest `main` production deployment in Vercel.
+5. **Build and promote.** A deployment keeps the variables it was built with, so a `main` build from before step 4 doesn't have them. In Vercel → Deployments, open the latest `main` production deployment, choose **Redeploy** (a new build with the step 4 variables), wait for it to be Ready, then **Promote** it. Automatic promotion is off (project.md §3), so nothing goes live until you promote.
 6. **The landing widget.**
    - On the production URL, sign up, create a project named "Askwell", open Knowledge → Paste text, and paste everything below the line in `docs/landing-knowledge.md`.
-   - Copy the project's `pk_…` key from its Install page, set it as `LANDING_WIDGET_KEY` for Production, and redeploy.
+   - Copy the project's `pk_…` key from its Install page and set it as `LANDING_WIDGET_KEY` for Production.
+   - Redeploy the promoted production deployment, wait for it to be Ready, then **Promote** the new one. Until you promote it, the production URL keeps serving the step 5 build, which has no key.
    - Upgrade this account to Pro, so the landing widget gets 2,000 messages a month instead of 100. Then, in Customize, set the button color to the accent `#6A7EFC`, so it stands out on the dark landing (the Free default is black).
 7. **Favicon** (optional): add the brand icon to `apps/web/app` (see Open issues).
-8. **Rerun the nine steps on the production URL.**
+8. **Check the landing first:** the production URL shows the chat button. If not, the step 6 build isn't promoted yet.
+9. **Rerun the nine steps on the production URL.** Launch is done only when all nine pass.
    1. Open the landing: the chat button is in the corner. Ask "How much is Pro?" → $25/month.
    2. Sign up **through the form** (by hand: the bot check stops scripts). Create a project and upload a product PDF.
    3. Copy the Install snippet into a plain HTML page on another origin (for example `npx serve` locally): the button appears. Ask a question the PDF answers.
    4. Conversations shows the chat. Customize shows the paywall.
-   5. Billing → Subscribe to Pro. Clerk production charges a real card unless you use a test-mode setup, so decide whether to test with a real payment and cancel it, or skip this step on production.
+   5. Billing → Subscribe to Pro. Clerk production charges a real card, so use a real card and cancel (and refund) afterwards. Don't skip it: without the upgrade, the next step can't show that Customize unlocks, and the launch check stays open.
    6. Customize unlocks. Change the button color, save, and reload the HTML page: the new color shows within about a minute.
 
 ## Cleanup

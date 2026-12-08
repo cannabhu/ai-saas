@@ -1,6 +1,6 @@
 # Phase 6 report: core flow, responsive sweep, launch checklist
 
-**Result:** on the e2e-main preview, eight of the nine core-flow steps (project.md §2) pass in full. Step 3 is partial: everything after sign-up passed, but the sign-up form itself needs one manual check (see the step 3 note). The responsive sweep found one layout problem, fixed in this PR (the project tab bar at 375 px). Two small items are left for the product owner (see Open).
+**Result:** all nine steps of the core flow (project.md §2) pass on the e2e-main preview. In step 3, the product owner did the form sign-up by hand, because the bot check stops scripts (see the step 3 note). The responsive sweep found one layout problem, fixed in this PR (the project tab bar at 375 px). Two small items are left for the product owner (see Open).
 
 Run on 2026-12-08 with headless Chromium on **e2e-main at `ac25479`**. That is main `436c093` (P6H-T01, T02 and T03 merged), and it has the same tree as main. Preview: `https://ai-saas-git-e2e-main-nuellitys-projects.vercel.app` (dev database).
 
@@ -12,7 +12,7 @@ Screenshots are on the side branch `pr-assets/p6h-t04` (not for merge), in the f
 | --- | --- | --- | --- |
 | 1 | Open the landing page. The app's own chat widget is in the corner. | **Passed** | `LANDING_WIDGET_KEY` is set on the preview to the dev project "Askwell (landing)", which holds `docs/landing-knowledge.md`. The landing loads `/widget.js` and the "Chat with us" button shows bottom right. [step1-landing.png](https://github.com/cannabhu/ai-saas/blob/pr-assets/p6h-t04/p6h-t04/step1-landing.png) |
 | 2 | Ask it a product question. It answers from its knowledge. | **Passed** | "How much is Pro?" → "Pro costs $25 a month." [step2-landing-answer.png](https://github.com/cannabhu/ai-saas/blob/pr-assets/p6h-t04/p6h-t04/step2-landing-answer.png) |
-| 3 | Sign up. Create a project. Upload a product PDF in Knowledge. | **Partial**: form sign-up not run (see note) | Created "Lumen Shop" in the UI (Create project dialog). Uploaded `lumen-desk-lamp.pdf` (a one-page product guide) with Upload file. It reached **Ready** in about 10 s. [step3-knowledge-ready.png](https://github.com/cannabhu/ai-saas/blob/pr-assets/p6h-t04/p6h-t04/step3-knowledge-ready.png) |
+| 3 | Sign up. Create a project. Upload a product PDF in Knowledge. | **Passed** (form sign-up by hand, see note) | Created "Lumen Shop" in the UI (Create project dialog). Uploaded `lumen-desk-lamp.pdf` (a one-page product guide) with Upload file. It reached **Ready** in about 10 s. [step3-knowledge-ready.png](https://github.com/cannabhu/ai-saas/blob/pr-assets/p6h-t04/p6h-t04/step3-knowledge-ready.png) |
 | 4 | Copy the script tag from Install. Paste it into a plain HTML page. The widget appears. | **Passed** | Copy → "Copied". The clipboard held `<script src="https://ai-saas-git-e2e-main-…/widget.js" data-key="pk_…" defer></script>`. I pasted it into a plain page served from another origin (`https://lumen-shop.example`); the chat button appeared. [step4a-install-copied.png](https://github.com/cannabhu/ai-saas/blob/pr-assets/p6h-t04/p6h-t04/step4a-install-copied.png), [step4b-plain-page.png](https://github.com/cannabhu/ai-saas/blob/pr-assets/p6h-t04/p6h-t04/step4b-plain-page.png) |
 | 5 | Ask a question on that page. The answer comes from the PDF. | **Passed** | "How long does the lamp's battery last?" → "The lamp's battery lasts 14 hours on one charge." (14 hours is only in the PDF.) [step5-answer.png](https://github.com/cannabhu/ai-saas/blob/pr-assets/p6h-t04/p6h-t04/step5-answer.png) |
 | 6 | Open Conversations. The chat is there. | **Passed** | After Refresh, the list shows the chat with its first message. [step6-conversations.png](https://github.com/cannabhu/ai-saas/blob/pr-assets/p6h-t04/p6h-t04/step6-conversations.png) |
@@ -22,7 +22,7 @@ Screenshots are on the side branch `pr-assets/p6h-t04` (not for merge), in the f
 
 There were no page errors on the owner's pages during the run.
 
-**Step 3 note: the sign-up form.** The sign-up form sits behind Clerk's bot protection. In an automated browser it shows Cloudflare's "Verify you are human" challenge, which is built to stop scripts, and I didn't try to get past it. The test account was therefore created through Clerk's API and signed in with a one-time ticket; the rest of step 3 used the UI. UPD-T06 checked the form up to the challenge (it submits, and the challenge shows in the dark theme). The run didn't complete a sign-up through the form, so **step 3 stays partial until a person signs up by hand on the e2e-main preview** (asked the product owner). The launch checklist repeats this check on production (step 9).
+**Step 3 note: the sign-up form.** The sign-up form sits behind Clerk's bot protection. In an automated browser it shows Cloudflare's "Verify you are human" challenge, which is built to stop scripts, and I didn't try to get past it. The test account was therefore created through Clerk's API and signed in with a one-time ticket; the rest of step 3 used the UI. UPD-T06 checked the form up to the challenge (it submits, and the challenge shows in the dark theme). To cover the form itself, **the product owner signed up by hand on the e2e-main preview on 2026-12-08**, with email, password and the email code. It passed. Clerk shows the user created and signed in with a verified email. The webhook created the dev `accounts` row (Free) 4 s later, and the sign-up landed on the dashboard. That test account was then deleted from Clerk and the dev database. The launch checklist repeats this check on production (step 9).
 
 Earlier runs failed on the test script, not the app:
 - The script typed into the widget before the panel was ready, so Send stayed disabled. It now types key by key and waits for Send.
@@ -116,5 +116,5 @@ Do these in order. Each item names where the value comes from; none of the value
 
 ## Cleanup
 
-- Every test account, project and Clerk user from the sweep and the flow runs was deleted (Clerk user first, then the `accounts` row, which cascades). No test rows were left.
+- Every test account, project and Clerk user from the sweep, the flow runs and the manual sign-up was deleted (Clerk user first, then the `accounts` row, which cascades). No test rows were left.
 - **Kept on purpose:** the dev project "Askwell (landing)" and its Clerk user `askwell-landing-e2e+clerk_test@example.com`, which back `LANDING_WIDGET_KEY` on the e2e-main preview. Delete them if the preview key is removed.

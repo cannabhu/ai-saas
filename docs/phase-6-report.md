@@ -1,30 +1,34 @@
 # Phase 6 report: core flow, responsive sweep, launch checklist
 
-**Result:** steps 3 to 9 of the core flow (project.md §2) pass on the e2e-main preview. Steps 1 and 2 are pending (see their rows below). The responsive sweep found one layout problem, fixed in this PR (the project tab bar at 375 px). Nothing else is open.
+**Result:** all nine steps of the core flow (project.md §2) pass on the e2e-main preview. The responsive sweep found one layout problem, fixed in this PR (the project tab bar at 375 px). Two small items are left for the product owner (see Open).
 
-Run on 2026-12-07 with headless Chromium on **e2e-main at `ac25479`**. That is main `436c093` (P6H-T01, T02 and T03 merged), and it has the same tree as main. Preview: `https://ai-saas-git-e2e-main-nuellitys-projects.vercel.app` (dev database).
+Run on 2026-12-08 with headless Chromium on **e2e-main at `ac25479`**. That is main `436c093` (P6H-T01, T02 and T03 merged), and it has the same tree as main. Preview: `https://ai-saas-git-e2e-main-nuellitys-projects.vercel.app` (dev database).
 
-Screenshots are on the side branch `pr-assets/p6h-t04` (not for merge), in the folder `p6h-t04/`.
+Screenshots are on the side branch `pr-assets/p6h-t04` (not for merge), in the folder [`p6h-t04/`](https://github.com/cannabhu/ai-saas/tree/pr-assets/p6h-t04/p6h-t04); the sweep's 84 views are in `p6h-t04/sweep/`.
 
 ## 1. Core flow (project.md §2)
 
 | # | Step | Result | Evidence |
 | --- | --- | --- | --- |
-| 1 | Open the landing page. The app's own chat widget is in the corner. | **Pending** | Needs `LANDING_WIDGET_KEY` on the e2e-main preview (asked the product owner). Without it, the landing correctly shows the static preview and loads no widget. |
-| 2 | Ask it a product question. It answers from its knowledge. | **Pending** | Same. Already checked on P6H-T03 with this build and a test key: "How much is Pro?" → "Pro costs $25 a month." |
-| 3 | Sign up. Create a project. Upload a product PDF in Knowledge. | **Passed** (see note) | Created "Lumen Shop" in the UI (Create project dialog). Uploaded `lumen-desk-lamp.pdf` (a one-page product guide) with Upload file. It reached **Ready** in about 10 s. `step3-knowledge-ready.png` |
-| 4 | Copy the script tag from Install. Paste it into a plain HTML page. The widget appears. | **Passed** | Copy → "Copied". The clipboard held `<script src="https://ai-saas-git-e2e-main-…/widget.js" data-key="pk_…" defer></script>`. I pasted it into a plain page served from another origin (`https://lumen-shop.example`); the chat button appeared. `step4a-install-copied.png`, `step4b-plain-page.png` |
-| 5 | Ask a question on that page. The answer comes from the PDF. | **Passed** | "How long does the lamp's battery last?" → "The lamp's battery lasts 14 hours on one charge." (14 hours is only in the PDF.) `step5-answer.png` |
-| 6 | Open Conversations. The chat is there. | **Passed** | After Refresh, the list shows the chat with its first message. `step6-conversations.png` |
-| 7 | Open Customize. Paywall. | **Passed** | "Customize your widget with Pro", form locked, "Upgrade to Pro" → Billing. `step7-paywall.png` |
-| 8 | Upgrade to Pro with a Clerk Billing test card. Customize unlocks. | **Passed** | Clerk's pricing table → Subscribe → card `4242 4242 4242 4242`, 12/34, 123 → "Payment was successful". The webhook set `accounts.plan = pro` within seconds, and Customize unlocked. `step8a-checkout.png`, `step8b-paid.png`, `step8c-customize-unlocked.png` |
-| 9 | Change the button color. Reload the HTML page. The new color shows. | **Passed** | Saved `#e11d48` (200). On the plain page the button went from `rgb(0, 0, 0)` to `rgb(225, 29, 72)` on the 4th reload, 34 s after the save (the config cache is 60 s). `step9-new-color.png` |
+| 1 | Open the landing page. The app's own chat widget is in the corner. | **Passed** | `LANDING_WIDGET_KEY` is set on the preview to the dev project "Askwell (landing)", which holds `docs/landing-knowledge.md`. The landing loads `/widget.js` and the "Chat with us" button shows bottom right. [step1-landing.png](https://github.com/cannabhu/ai-saas/blob/pr-assets/p6h-t04/p6h-t04/step1-landing.png) |
+| 2 | Ask it a product question. It answers from its knowledge. | **Passed** | "How much is Pro?" → "Pro costs $25 a month." [step2-landing-answer.png](https://github.com/cannabhu/ai-saas/blob/pr-assets/p6h-t04/p6h-t04/step2-landing-answer.png) |
+| 3 | Sign up. Create a project. Upload a product PDF in Knowledge. | **Passed** (see note) | Created "Lumen Shop" in the UI (Create project dialog). Uploaded `lumen-desk-lamp.pdf` (a one-page product guide) with Upload file. It reached **Ready** in about 10 s. [step3-knowledge-ready.png](https://github.com/cannabhu/ai-saas/blob/pr-assets/p6h-t04/p6h-t04/step3-knowledge-ready.png) |
+| 4 | Copy the script tag from Install. Paste it into a plain HTML page. The widget appears. | **Passed** | Copy → "Copied". The clipboard held `<script src="https://ai-saas-git-e2e-main-…/widget.js" data-key="pk_…" defer></script>`. I pasted it into a plain page served from another origin (`https://lumen-shop.example`); the chat button appeared. [step4a-install-copied.png](https://github.com/cannabhu/ai-saas/blob/pr-assets/p6h-t04/p6h-t04/step4a-install-copied.png), [step4b-plain-page.png](https://github.com/cannabhu/ai-saas/blob/pr-assets/p6h-t04/p6h-t04/step4b-plain-page.png) |
+| 5 | Ask a question on that page. The answer comes from the PDF. | **Passed** | "How long does the lamp's battery last?" → "The lamp's battery lasts 14 hours on one charge." (14 hours is only in the PDF.) [step5-answer.png](https://github.com/cannabhu/ai-saas/blob/pr-assets/p6h-t04/p6h-t04/step5-answer.png) |
+| 6 | Open Conversations. The chat is there. | **Passed** | After Refresh, the list shows the chat with its first message. [step6-conversations.png](https://github.com/cannabhu/ai-saas/blob/pr-assets/p6h-t04/p6h-t04/step6-conversations.png) |
+| 7 | Open Customize. Paywall. | **Passed** | "Customize your widget with Pro", form locked, "Upgrade to Pro" → Billing. [step7-paywall.png](https://github.com/cannabhu/ai-saas/blob/pr-assets/p6h-t04/p6h-t04/step7-paywall.png) |
+| 8 | Upgrade to Pro with a Clerk Billing test card. Customize unlocks. | **Passed** | Clerk's pricing table → Subscribe → card `4242 4242 4242 4242`, 12/34, 123 → "Payment was successful". The webhook set `accounts.plan = pro` within seconds, and Customize unlocked. [step8a-checkout.png](https://github.com/cannabhu/ai-saas/blob/pr-assets/p6h-t04/p6h-t04/step8a-checkout.png), [step8b-paid.png](https://github.com/cannabhu/ai-saas/blob/pr-assets/p6h-t04/p6h-t04/step8b-paid.png), [step8c-customize-unlocked.png](https://github.com/cannabhu/ai-saas/blob/pr-assets/p6h-t04/p6h-t04/step8c-customize-unlocked.png) |
+| 9 | Change the button color. Reload the HTML page. The new color shows. | **Passed** | Saved `#e11d48` (200). On the plain page the button went from `rgb(0, 0, 0)` to `rgb(225, 29, 72)` on the 4th reload, 32 s after the save (the config cache is 60 s). [step9-new-color.png](https://github.com/cannabhu/ai-saas/blob/pr-assets/p6h-t04/p6h-t04/step9-new-color.png) |
 
 There were no page errors on the owner's pages during the run.
 
 **Step 3 note: the sign-up form.** The sign-up form sits behind Clerk's bot protection. In an automated browser it shows Cloudflare's "Verify you are human" challenge, which is built to stop scripts, and I didn't try to get past it. The test account was therefore created through Clerk's API and signed in with a one-time ticket; the rest of step 3 used the UI. UPD-T06 checked the form up to the challenge (it submits, and the challenge shows in the dark theme). **Please sign up once by hand on production** (launch checklist, step 8).
 
-The first run of this script stopped at step 5: the script typed into the widget before the panel was ready, so Send stayed disabled. That was a test-timing problem, not an app bug. The second run, recorded above, types key by key and waits for Send.
+Earlier runs failed on the test script, not the app:
+- The script typed into the widget before the panel was ready, so Send stayed disabled. It now types key by key and waits for Send.
+- The script asked Vercel to set its preview-bypass cookie on every request. On the widget's cookie-less config fetch, that made Vercel redirect in a loop, so the landing widget didn't render. The same request without that header returns 200. The script now asks for the cookie only on page loads.
+
+The run recorded above is the final one, with all nine steps in one go.
 
 ## 2. Responsive and state sweep
 
@@ -56,7 +60,7 @@ Every page, at **1280 px and 375 px**, in **dark and light** (the landing, sign-
 
 - **The project tab bar hid the active tab at 375 px.** The bar scrolls sideways at narrow widths, but it always started at Overview. On Customize, Install and Usage the active tab was off the right edge, and on Conversations it was cut in half, so the page gave no sign of where you were.
   - **Fix:** the bar now scrolls itself so the active tab is in view (with a little room beside it), on load and on every tab change. Only the bar scrolls, not the page, and it jumps instantly (no animation).
-  - **Checked on this PR's preview at 375 px:** opening each of the six tabs directly, and tapping Usage → Knowledge → Install, leaves the active tab fully in view with the page at the top. `tabs-fixed-*.png`
+  - **Checked on this PR's preview at 375 px:** opening each of the six tabs directly, and tapping Usage → Knowledge → Install, leaves the active tab fully in view with the page at the top. [tabs-fixed-*.png](https://github.com/cannabhu/ai-saas/tree/pr-assets/p6h-t04/p6h-t04)
   - **Tests:** `scrollLeftToReveal` (already visible, right edge, left edge, never past the end), and the bar sets its own `scrollLeft`, not the window's.
 
 ### Open (small, not fixed here)
@@ -64,6 +68,7 @@ Every page, at **1280 px and 375 px**, in **dark and light** (the landing, sign-
 | Issue | Where | Why not here |
 | --- | --- | --- |
 | `/favicon.ico` returns 404 on every page | app | A product-owner asset (the brand icon). Drop a `favicon.ico` (or `app/icon.png`) into `apps/web/app` and it is served automatically. |
+| The landing's chat button is black on the black landing, so it's hard to spot | Landing ([step1-landing.png](https://github.com/cannabhu/ai-saas/blob/pr-assets/p6h-t04/p6h-t04/step1-landing.png)) | It's the Free default color of the landing's Askwell project, not code. On production, upgrade that project's account to Pro and set the button color to the accent `#6A7EFC` in Customize (checklist step 6). |
 | Disabled "Save changes" (Free) and Clerk's "Resend (30)" countdown are faint | Customize, the sign-in code step | Disabled controls, which WCAG exempts from contrast. Fine as is. |
 
 ## 3. Launch checklist (product owner)
@@ -95,7 +100,7 @@ Do these in order. Each item names where the value comes from; none of the value
 6. **The landing widget.**
    - On the production URL, sign up, create a project named "Askwell", open Knowledge → Paste text, and paste everything below the line in `docs/landing-knowledge.md`.
    - Copy the project's `pk_…` key from its Install page, set it as `LANDING_WIDGET_KEY` for Production, and redeploy.
-   - Consider upgrading this account to Pro so the landing widget gets 2,000 messages a month instead of 100.
+   - Upgrade this account to Pro, so the landing widget gets 2,000 messages a month instead of 100. Then, in Customize, set the button color to the accent `#6A7EFC`, so it stands out on the dark landing (the Free default is black).
 7. **Favicon** (optional): add the brand icon to `apps/web/app` (see Open issues).
 8. **Rerun the nine steps on the production URL.**
    1. Open the landing: the chat button is in the corner. Ask "How much is Pro?" → $25/month.

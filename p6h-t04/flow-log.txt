@@ -1,17 +1,18 @@
-22:40:49 FAIL 1 Landing: the app's own chat widget is in the corner (no widget: LANDING_WIDGET_KEY not set on this deployment)
-22:40:49 FAIL 2 Ask a product question (skipped: no landing widget)
-22:40:58 .... account created via Clerk API and signed in: lands on /dashboard
-22:41:02 .... project created in the UI: 465eb5b0-ac3b-490d-a76a-af76ed87b782
-22:41:13 PASS 3 Sign up, create a project, upload a product PDF in Knowledge (Ready) (project "Lumen Shop", lumen-desk-lamp.pdf Ready; account via Clerk API (bot check))
-22:41:15 .... copied: <script src="https://ai-saas-git-e2e-main-nuellitys-projects.vercel.app/widget.js" data-key="pk_…" defer></script>
-22:41:17 PASS 4 Copy the Install script tag into a plain HTML page on another origin: the widget appears (https://lumen-shop.example)
-22:41:29 PASS 5 Ask on that page: the answer comes from the PDF (Reply:
+14:27:22 PASS 1 Landing: the app's own chat widget is in the corner
+14:27:31 PASS 2 Ask a product question: "How much is Pro?" answered from its knowledge (Reply:
+Pro costs $25 a month.)
+14:27:40 .... account created via Clerk API and signed in: lands on /dashboard
+14:27:46 .... project created in the UI: b14fa968-7a0d-4a46-9504-f85f0d191e25
+14:27:57 PASS 3 Sign up, create a project, upload a product PDF in Knowledge (Ready) (project "Lumen Shop", lumen-desk-lamp.pdf Ready; account via Clerk API (bot check))
+14:27:59 .... copied: <script src="https://ai-saas-git-e2e-main-nuellitys-projects.vercel.app/widget.js" data-key="pk_…" defer></script>
+14:28:00 PASS 4 Copy the Install script tag into a plain HTML page on another origin: the widget appears (https://lumen-shop.example)
+14:28:10 PASS 5 Ask on that page: the answer comes from the PDF (Reply:
 The lamp's battery lasts 14 hours on one charge.)
-22:41:33 PASS 6 Conversations shows the chat
-22:41:34 PASS 7 Customize on Free: paywall
-22:41:42 .... card fields filled: number, expiry, cvc
-22:41:48 .... payment: successful
-22:41:50 PASS 8 Upgrade to Pro with a Clerk Billing test card: Customize unlocks (payment true, accounts.plan=pro)
-22:41:52 .... save → 200
-22:42:25 PASS 9 Change the button color, reload the HTML page: the new color shows (before rgb(0, 0, 0), after rgb(225, 29, 72), 4 reload(s), 34 s after save)
-22:42:25 PASS no page errors on the owner's pages
+14:28:13 PASS 6 Conversations shows the chat
+14:28:15 PASS 7 Customize on Free: paywall
+14:28:23 .... card fields filled: number, expiry, cvc
+14:28:28 .... payment: successful
+14:28:31 PASS 8 Upgrade to Pro with a Clerk Billing test card: Customize unlocks (payment true, accounts.plan=pro)
+14:28:33 .... save → 200
+14:29:06 PASS 9 Change the button color, reload the HTML page: the new color shows (before rgb(0, 0, 0), after rgb(225, 29, 72), 4 reload(s), 32 s after save)
+14:29:06 PASS no page errors on the owner's pages

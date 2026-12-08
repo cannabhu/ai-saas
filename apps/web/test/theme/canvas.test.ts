@@ -17,7 +17,7 @@ function rule(selector: string): string {
 
 describe("page canvas", () => {
   it("gives the root the dark tokens when the page asks for a dark canvas", () => {
-    const dark = rule('.dark,\n[data-theme="dark"],\n:root:has([data-canvas="dark"])');
+    const dark = rule('.dark,\n:root:has([data-canvas="dark"]),\n[data-theme="dark"]');
     expect(dark).toContain("--aw-background: #050505");
     expect(dark).toContain("color-scheme: dark");
   });

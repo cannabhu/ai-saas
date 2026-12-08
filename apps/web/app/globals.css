@@ -56,8 +56,8 @@
  * toggle live. /embed has no data-canvas, so its root keeps the light set as before.
  */
 .dark,
-[data-theme="dark"],
-:root:has([data-canvas="dark"]) {
+:root:has([data-canvas="dark"]),
+[data-theme="dark"] {
   --aw-background: #050505;
   --aw-foreground: #fafafa;
   --aw-muted: #a3a3a3;

@@ -24,7 +24,12 @@ const createParentBridge = vi.fn((origin: string) => ({
 }));
 vi.mock("../../components/embed/parent-bridge", () => ({ createParentBridge }));
 
-const { ChatPanel, COUNTER_THRESHOLD, FRIENDLY_ERRORS } = await import("../../components/embed");
+const {
+  ChatPanel,
+  COUNTER_THRESHOLD,
+  FRIENDLY_ERRORS,
+  getReply: realGetReply,
+} = await import("../../components/embed");
 
 const KEY = "pk_test12345678";
 const HOST = "https://shop.example";
@@ -40,7 +45,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function renderPanel(props: Partial<Parameters<typeof ChatPanel>[0]> = {}) {
+function renderPanelBase(props: Partial<Parameters<typeof ChatPanel>[0]> = {}) {
   return render(
     <ChatPanel
       publicKey={KEY}
@@ -51,6 +56,7 @@ function renderPanel(props: Partial<Parameters<typeof ChatPanel>[0]> = {}) {
   );
 }
 
+const renderPanel = renderPanelBase;
 const input = () => screen.getByLabelText("Your message") as HTMLTextAreaElement;
 const sendButton = () => screen.getByRole("button", { name: "Send" }) as HTMLButtonElement;
 const messages = () => within(screen.getByRole("list", { name: "Messages" }));
@@ -168,29 +174,137 @@ describe("ChatPanel: errors and the conversation", () => {
 
   afterEach(() => vi.unstubAllGlobals());
 
+  // The real client (real fetch path), minus the resend delay.
+  const getReply: typeof realGetReply = (i) => realGetReply(i, { resendDelayMs: 0 });
+  const renderPanel = (props: Partial<Parameters<typeof ChatPanel>[0]> = {}) =>
+    renderPanelBase({ getReply, ...props });
+  const retryLink = () => messages().queryByRole("button", { name: "Retry" });
+  const sendOk = (reply: string) => Response.json({ conversationId: CONV, reply });
+  const offline = () => new TypeError("Failed to fetch");
+
   it.each([
     ["rate_limited", 429, FRIENDLY_ERRORS.rate_limited],
     ["quota_exceeded", 429, FRIENDLY_ERRORS.quota_exceeded],
     ["message_blocked", 422, FRIENDLY_ERRORS.message_blocked],
-    ["internal", 500, FRIENDLY_ERRORS.failed],
-  ])("%s shows its friendly notice and keeps the typed text", async (code, status, notice) => {
-    stubFetch(apiErr(code, status));
+  ])(
+    "%s shows its notice, no Retry, no resend, and keeps the typed text",
+    async (code, status, notice) => {
+      const fetchMock = stubFetch(apiErr(code, status));
+      renderPanel();
+      type("my question");
+      await act(async () => fireEvent.click(sendButton()));
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(messages().getByText(notice)).toBeTruthy();
+      expect(retryLink()).toBeNull();
+      expect(messages().queryByText("my question")).toBeNull();
+      expect(input().value).toBe("my question");
+      expect(sendButton().disabled).toBe(false);
+    },
+  );
+
+  it("each message gets its own clientMessageId", async () => {
+    const fetchMock = stubFetch(sendOk("one"), sendOk("two"));
     renderPanel();
-    type("my question");
+    type("a");
     await act(async () => fireEvent.click(sendButton()));
-    expect(messages().getByText(notice)).toBeTruthy();
-    expect(messages().queryByText("my question")).toBeNull();
-    expect(input().value).toBe("my question");
-    expect(sendButton().disabled).toBe(false);
+    type("b");
+    await act(async () => fireEvent.click(sendButton()));
+    const [a, b] = [bodyOf(fetchMock, 0), bodyOf(fetchMock, 1)];
+    expect(a.clientMessageId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(b.clientMessageId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(a.clientMessageId).not.toBe(b.clientMessageId);
   });
 
-  it("a network error shows the generic notice and keeps the typed text", async () => {
-    stubFetch(new TypeError("Failed to fetch"));
+  it("a network blip is resent once automatically with the same id, and the reply shows", async () => {
+    const fetchMock = stubFetch(offline(), sendOk("got it"));
+    renderPanel();
+    type("hello?");
+    await act(async () => fireEvent.click(sendButton()));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(bodyOf(fetchMock, 1).clientMessageId).toBe(bodyOf(fetchMock, 0).clientMessageId);
+    expect(messages().getByText("got it")).toBeTruthy();
+    expect(messages().queryByText(FRIENDLY_ERRORS.failed)).toBeNull();
+  });
+
+  it.each([
+    ["offline twice", [offline(), offline()]],
+    ["a 500 twice", [apiErr("internal", 500), apiErr("internal", 500)]],
+  ])("%s → the generic notice with Retry; the message stays", async (_name, failures) => {
+    stubFetch(...failures);
     renderPanel();
     type("hello?");
     await act(async () => fireEvent.click(sendButton()));
     expect(messages().getByText(FRIENDLY_ERRORS.failed)).toBeTruthy();
-    expect(input().value).toBe("hello?");
+    expect(retryLink()).toBeTruthy();
+    // Retry is the only way to resend it, so the text isn't put back in the input.
+    expect(messages().getByText("hello?")).toBeTruthy();
+    expect(input().value).toBe("");
+  });
+
+  it("Retry resends with the same clientMessageId and the reply replaces the error", async () => {
+    const fetchMock = stubFetch(offline(), offline(), sendOk("here you go"));
+    renderPanel();
+    type("hello?");
+    await act(async () => fireEvent.click(sendButton()));
+    const sentId = bodyOf(fetchMock, 0).clientMessageId;
+
+    await act(async () => fireEvent.click(messages().getByRole("button", { name: "Retry" })));
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(bodyOf(fetchMock, 2)).toMatchObject({ message: "hello?", clientMessageId: sentId });
+    expect(messages().getByText("here you go")).toBeTruthy();
+    expect(messages().queryByText(FRIENDLY_ERRORS.failed)).toBeNull();
+    expect(retryLink()).toBeNull();
+    const items = messages()
+      .getAllByRole("listitem")
+      .map((li) => li.getAttribute("data-role"));
+    expect(items).toEqual(["visitor", "bot"]);
+  });
+
+  it("Retry's reply takes the error's place, before messages sent since", async () => {
+    stubFetch(offline(), offline(), sendOk("second answer"), sendOk("first answer"));
+    renderPanel();
+    type("first");
+    await act(async () => fireEvent.click(sendButton()));
+    type("second");
+    await act(async () => fireEvent.click(sendButton()));
+    await act(async () => fireEvent.click(messages().getByRole("button", { name: "Retry" })));
+    const texts = messages()
+      .getAllByRole("listitem")
+      .map((li) => li.textContent);
+    expect(texts).toEqual([
+      "You: first",
+      "Reply: first answer",
+      "You: second",
+      "Reply: second answer",
+    ]);
+  });
+
+  it("Retry that hits a quota error shows that notice, without another Retry", async () => {
+    stubFetch(offline(), offline(), apiErr("quota_exceeded", 429));
+    renderPanel();
+    type("hello?");
+    await act(async () => fireEvent.click(sendButton()));
+    await act(async () => fireEvent.click(messages().getByRole("button", { name: "Retry" })));
+    expect(messages().getByText(FRIENDLY_ERRORS.quota_exceeded)).toBeTruthy();
+    expect(retryLink()).toBeNull();
+  });
+
+  it("Retry is disabled while a reply is on its way", async () => {
+    let release: (r: Response) => void = () => {};
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(offline())
+      .mockRejectedValueOnce(offline())
+      .mockImplementationOnce(() => new Promise<Response>((r) => (release = r)));
+    vi.stubGlobal("fetch", fetchMock);
+    renderPanel();
+    type("a");
+    await act(async () => fireEvent.click(sendButton()));
+    type("b");
+    await act(async () => fireEvent.click(sendButton()));
+    expect((retryLink() as HTMLButtonElement).disabled).toBe(true);
+    await act(async () => release(sendOk("b answer")));
+    expect((retryLink() as HTMLButtonElement).disabled).toBe(false);
   });
 
   it("keeps the conversationId across messages and reloads", async () => {

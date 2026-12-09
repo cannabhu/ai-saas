@@ -20,6 +20,12 @@ export const widgetChatInputSchema = z.strictObject({
   visitorId: visitorIdSchema,
   conversationId: idSchema.optional(),
   message: z.string().trim().min(1).max(MAX_MESSAGE_LENGTH),
+  /**
+   * Made by the panel once per visitor message and reused on a resend, so a
+   * retried request returns the saved reply instead of counting again (§6.6).
+   * Optional: embed pages still open on an older build don't send it.
+   */
+  clientMessageId: idSchema.optional(),
 });
 export type WidgetChatInput = z.infer<typeof widgetChatInputSchema>;
 export interface WidgetChatResponse {

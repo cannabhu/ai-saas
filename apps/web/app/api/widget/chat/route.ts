@@ -16,7 +16,7 @@ function error(code: ErrorCode, message: string): Response {
   return Response.json(body, { status, headers: HEADERS });
 }
 
-/** POST /api/widget/chat: { key, visitorId, conversationId?, message } → { conversationId, reply }. */
+/** POST /api/widget/chat: { key, visitorId, conversationId?, message, clientMessageId? } → { conversationId, reply }. */
 export async function POST(request: Request): Promise<Response> {
   let raw: unknown;
   try {

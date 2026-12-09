@@ -423,6 +423,181 @@ describe("system prompt", () => {
   });
 });
 
+describe("retry by clientMessageId", () => {
+  const CLIENT_ID = "66666666-6666-4666-8666-666666666666";
+  const SAVED_CONV = "77777777-7777-4777-8777-777777777777";
+  type Saved = { project: string; visitor: string; id: string; conv: string; reply: string };
+  let saved: Saved[];
+
+  beforeEach(() => {
+    saved = [];
+    // A fake of the two functions: save stores the id, find reads it back
+    // for the same project and visitor only, and a duplicate id is 23505.
+    rpcResult.save_chat_turn = () => {
+      const a = rpcArgs.save_chat_turn ?? {};
+      const id = a.p_client_message_id as string | undefined;
+      if (id && saved.some((t) => t.id === id)) {
+        return { data: null, error: { code: "23505", message: "duplicate key" } };
+      }
+      const conv = (a.p_conversation_id as string | null) ?? NEW_CONV;
+      if (id) {
+        saved.push({
+          project: a.p_project_id as string,
+          visitor: a.p_visitor_id as string,
+          id,
+          conv,
+          reply: a.p_bot_reply as string,
+        });
+      }
+      return { data: conv, error: null };
+    };
+    rpcResult.find_chat_turn = () => {
+      const a = rpcArgs.find_chat_turn ?? {};
+      const t = saved.find(
+        (x) =>
+          x.id === a.p_client_message_id &&
+          x.project === a.p_project_id &&
+          x.visitor === a.p_visitor_id,
+      );
+      return { data: t ? [{ conversation_id: t.conv, reply: t.reply }] : [], error: null };
+    };
+  });
+
+  it("first send: looks up, then runs as usual and saves with the id (6-arg save)", async () => {
+    const res = await ask({ clientMessageId: CLIENT_ID });
+    expect(res.status).toBe(200);
+    expect(events).toEqual([
+      "arcjet",
+      "from:projects",
+      "rpc:find_chat_turn",
+      "rpc:consume_message",
+      "openai:embed",
+      "rpc:match_chunks",
+      "openai:chat",
+      "rpc:save_chat_turn",
+    ]);
+    expect(rpcArgs.find_chat_turn).toEqual({
+      p_project_id: P1,
+      p_visitor_id: VISITOR,
+      p_client_message_id: CLIENT_ID,
+    });
+    expect(rpcArgs.save_chat_turn).toEqual({
+      p_project_id: P1,
+      p_conversation_id: null,
+      p_visitor_id: VISITOR,
+      p_visitor_message: "Do you ship to Canada?",
+      p_bot_reply: "We ship to Canada in 5 days.",
+      p_client_message_id: CLIENT_ID,
+    });
+  });
+
+  it("a resend returns the same reply and conversation, with no count, OpenAI call or event", async () => {
+    const first = await (await ask({ clientMessageId: CLIENT_ID })).json();
+    vi.clearAllMocks();
+    events.length = 0;
+
+    const res = await ask({ clientMessageId: CLIENT_ID });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual(first);
+    expect(first).toEqual({ conversationId: NEW_CONV, reply: "We ship to Canada in 5 days." });
+    expect(events).toEqual(["arcjet", "from:projects", "rpc:find_chat_turn"]);
+    notCounted();
+    noOpenAI();
+    expect(trackServerEvent).not.toHaveBeenCalled();
+  });
+
+  it("a resend still goes through protect first", async () => {
+    await ask({ clientMessageId: CLIENT_ID });
+    events.length = 0;
+    protectChat.mockResolvedValueOnce({ allowed: false, reason: "rate_limit" });
+    const res = await ask({ clientMessageId: CLIENT_ID });
+    expect(res.status).toBe(429);
+    expect(events).toEqual(["arcjet"]);
+  });
+
+  it("a resend in an existing conversation still checks the conversation first", async () => {
+    const res = await ask({ clientMessageId: CLIENT_ID, conversationId: OTHER_CONV });
+    expect(res.status).toBe(404);
+    expect(events).not.toContain("rpc:find_chat_turn");
+  });
+
+  it("another visitor's id gets nothing back: their request runs as a new message", async () => {
+    await ask({ clientMessageId: CLIENT_ID });
+    const first = saved[0];
+    if (!first) throw new Error("the first send was not saved");
+    first.reply = "Saved for the first visitor only.";
+    events.length = 0;
+
+    const res = await post({
+      key: KEY,
+      visitorId: "visitor_other_1",
+      message: "Do you ship to Canada?",
+      clientMessageId: CLIENT_ID,
+    });
+    // The id is taken, so their save hits 23505, and find still returns nothing
+    // for them: a 500, never the other visitor's reply.
+    expect(res.status).toBe(500);
+    expect(JSON.stringify(await res.json())).not.toContain("first visitor");
+    expect(events).toContain("rpc:consume_message");
+  });
+
+  it("another project gets nothing back", async () => {
+    await ask({ clientMessageId: CLIENT_ID });
+    events.length = 0;
+    const res = await post({
+      key: OTHER_KEY,
+      visitorId: VISITOR,
+      message: "Do you ship to Canada?",
+      clientMessageId: CLIENT_ID,
+    });
+    expect(res.status).toBe(500);
+    expect(events).toContain("rpc:consume_message");
+  });
+
+  it("race: the save hits 23505 → returns the turn the other request saved", async () => {
+    // Both requests looked up before either saved; the other one saved first.
+    let finds = 0;
+    rpcResult.find_chat_turn = () => {
+      finds += 1;
+      return finds === 1
+        ? { data: [], error: null }
+        : { data: [{ conversation_id: SAVED_CONV, reply: "The saved reply." }], error: null };
+    };
+    rpcResult.save_chat_turn = () => ({
+      data: null,
+      error: { code: "23505", message: "duplicate key" },
+    });
+
+    const res = await ask({ clientMessageId: CLIENT_ID });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ conversationId: SAVED_CONV, reply: "The saved reply." });
+    expect(events.slice(-2)).toEqual(["rpc:save_chat_turn", "rpc:find_chat_turn"]);
+    expect(trackServerEvent).not.toHaveBeenCalled();
+  });
+
+  it("any other save error is still a 500", async () => {
+    rpcResult.save_chat_turn = () => ({
+      data: null,
+      error: { code: "P0002", message: "not_found" },
+    });
+    const res = await ask({ clientMessageId: CLIENT_ID });
+    expect(res.status).toBe(500);
+    expect(events.filter((e) => e === "rpc:find_chat_turn")).toHaveLength(1);
+  });
+
+  it("without an id: no lookup and the 5-arg save, as before", async () => {
+    await ask();
+    expect(events).not.toContain("rpc:find_chat_turn");
+    expect(rpcArgs.save_chat_turn).not.toHaveProperty("p_client_message_id");
+  });
+
+  it("a bad id → 400, nothing looked up or counted", async () => {
+    const res = await ask({ clientMessageId: "not-a-uuid" });
+    expect(res.status).toBe(400);
+    expect(events).toEqual([]);
+  });
+});
+
 describe("errors after counting", () => {
   it("a model error → 500, the message stays counted, nothing saved, no message text logged", async () => {
     create.mockRejectedValueOnce(new Error("upstream 503"));

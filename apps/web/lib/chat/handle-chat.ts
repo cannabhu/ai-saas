@@ -10,6 +10,8 @@ import {
   consumeMessage,
   conversationBelongs,
   countOwnerConversations,
+  DuplicateChatTurnError,
+  findChatTurn,
   findProjectByKey,
   matchChunks,
   readHistory,
@@ -32,7 +34,7 @@ export async function handleChat(req: Request, raw: unknown): Promise<ChatOutcom
   // Shape first: the protect step needs a well-formed key and message. No I/O here.
   const input = widgetChatInputSchema.safeParse(raw);
   if (!input.success) return fail("validation_failed", "Invalid chat message.");
-  const { key, visitorId, conversationId, message } = input.data;
+  const { key, visitorId, conversationId, message, clientMessageId } = input.data;
 
   // 1. Protect.
   const protection = await protectChat(req, { key, message });
@@ -51,6 +53,14 @@ export async function handleChat(req: Request, raw: unknown): Promise<ChatOutcom
     !(await conversationBelongs(db, { conversationId, projectId: project.id, visitorId }))
   ) {
     return fail("not_found", "Conversation not found.");
+  }
+
+  // A resend of a message already answered (same clientMessageId): return the
+  // saved turn. Not counted again, no OpenAI call, no trace, no first_chat.
+  // Protect still ran above, so a resend is rate limited like any message.
+  if (clientMessageId) {
+    const saved = await findChatTurn(db, { projectId: project.id, visitorId, clientMessageId });
+    if (saved) return { ok: true, body: saved };
   }
 
   // 3. Count, before any OpenAI call. The limit comes from the owner's plan, read above.
@@ -87,13 +97,35 @@ export async function handleChat(req: Request, raw: unknown): Promise<ChatOutcom
   const latencyMs = Date.now() - started;
 
   // 6. Save.
-  const savedId = await saveChatTurn(db, {
-    projectId: project.id,
-    conversationId,
-    visitorId,
-    message,
-    reply: result.reply,
-  });
+  let savedId: string;
+  try {
+    savedId = await saveChatTurn(db, {
+      projectId: project.id,
+      conversationId,
+      visitorId,
+      message,
+      reply: result.reply,
+      clientMessageId,
+    });
+  } catch (error) {
+    // Two identical requests raced and the other one saved first: return its
+    // turn so both get the same answer. This one was counted too; that rare
+    // extra count is accepted. Its model call still gets a trace (it cost tokens),
+    // but no first_chat: the saved request sent that.
+    if (!(error instanceof DuplicateChatTurnError) || !clientMessageId) throw error;
+    const saved = await findChatTurn(db, { projectId: project.id, visitorId, clientMessageId });
+    if (!saved) throw error;
+    traceReply({
+      ...trace,
+      conversationId: saved.conversationId,
+      model: result.model,
+      latencyMs,
+      ok: true,
+      inputTokens: result.inputTokens,
+      outputTokens: result.outputTokens,
+    });
+    return { ok: true, body: saved };
+  }
 
   // 7. Track. first_chat: the owner's first conversation ever, across all their
   // projects. Counted after the response; a rare duplicate under a race is accepted.

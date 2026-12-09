@@ -100,7 +100,24 @@ export async function matchChunks(
   return (data ?? []).map((c) => c.content);
 }
 
-/** Stores the visitor message and the reply; creates the conversation on the first message. */
+/**
+ * The same turn was already saved under this clientMessageId (unique_violation):
+ * two identical requests raced. The caller returns the saved turn instead.
+ */
+export class DuplicateChatTurnError extends ChatDataError {
+  constructor(options?: { cause?: unknown }) {
+    super("This chat turn was already saved.", options);
+    this.name = "DuplicateChatTurnError";
+  }
+}
+
+const UNIQUE_VIOLATION = "23505";
+
+/**
+ * Stores the visitor message and the reply; creates the conversation on the first message.
+ * With a clientMessageId, stores it on the visitor message and throws
+ * DuplicateChatTurnError if that id was already saved.
+ */
 export async function saveChatTurn(
   db: Db,
   turn: {
@@ -109,20 +126,48 @@ export async function saveChatTurn(
     visitorId: string;
     message: string;
     reply: string;
+    clientMessageId?: string | undefined;
   },
 ): Promise<string> {
-  const { data, error } = await db.rpc("save_chat_turn", {
+  const args = {
     p_project_id: turn.projectId,
     // The function takes null to start a new conversation; the generated type says string.
     p_conversation_id: (turn.conversationId ?? null) as string,
     p_visitor_id: turn.visitorId,
     p_visitor_message: turn.message,
     p_bot_reply: turn.reply,
-  });
+  };
+  // Without an id, the 5-arg overload, exactly as before.
+  const { data, error } = turn.clientMessageId
+    ? await db.rpc("save_chat_turn", { ...args, p_client_message_id: turn.clientMessageId })
+    : await db.rpc("save_chat_turn", args);
+  if (error?.code === UNIQUE_VIOLATION) throw new DuplicateChatTurnError({ cause: error });
   if (error || typeof data !== "string") {
     throw new ChatDataError("Could not save the chat turn.", { cause: error });
   }
   return data;
+}
+
+/**
+ * The saved turn for a visitor message sent with this clientMessageId, or null.
+ * Only a turn in this project, in a conversation of this visitor.
+ */
+export async function findChatTurn(
+  db: Db,
+  {
+    projectId,
+    visitorId,
+    clientMessageId,
+  }: { projectId: string; visitorId: string; clientMessageId: string },
+): Promise<{ conversationId: string; reply: string } | null> {
+  const { data, error } = await db.rpc("find_chat_turn", {
+    p_project_id: projectId,
+    p_visitor_id: visitorId,
+    p_client_message_id: clientMessageId,
+  });
+  if (error) throw new ChatDataError("Could not look up the chat turn.", { cause: error });
+  const row = Array.isArray(data) ? data[0] : data;
+  return row ? { conversationId: row.conversation_id, reply: row.reply } : null;
 }
 
 /** How many widget conversations this owner has, across all their projects. */

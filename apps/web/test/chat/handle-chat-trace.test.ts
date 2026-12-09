@@ -28,15 +28,23 @@ vi.mock("../../lib/openai", () => ({
   getChatModel: () => "gpt-4o-mini",
 }));
 vi.mock("../../lib/supabase", () => ({ createServiceClient: () => ({}) }));
+const findChatTurn = vi.fn<() => Promise<{ conversationId: string; reply: string } | null>>(
+  async () => null,
+);
+const saveChatTurn = vi.fn(async (_db: unknown, turn: { conversationId?: string }) =>
+  Promise.resolve(turn.conversationId ?? NEW_CONV),
+);
+class DuplicateChatTurnError extends Error {}
 vi.mock("../../lib/chat/data", () => ({
+  DuplicateChatTurnError,
+  findChatTurn,
   findProjectByKey: async () => PROJECT,
   conversationBelongs: async () => true,
   consumeMessage: async () => true,
   matchChunks: async () => [],
   readHistory: async () => [],
   countOwnerConversations: async () => 1,
-  saveChatTurn: async (_db: unknown, turn: { conversationId?: string }) =>
-    turn.conversationId ?? NEW_CONV,
+  saveChatTurn,
 }));
 
 const { handleChat } = await import("../../lib/chat/handle-chat");
@@ -117,5 +125,31 @@ describe("handleChat: AI trace", () => {
       expect(log).toHaveBeenCalledWith("PostHog: AI trace failed", "posthog down"),
     );
     log.mockRestore();
+  });
+});
+
+describe("traces with a clientMessageId", () => {
+  const CLIENT_ID = "d0000000-0000-4000-8000-000000000004";
+  const SAVED_CONV = "c0000000-0000-4000-8000-000000000005";
+
+  it("a resend of a saved turn sends no trace", async () => {
+    findChatTurn.mockResolvedValueOnce({ conversationId: SAVED_CONV, reply: "Saved." });
+    const outcome = await chat({ clientMessageId: CLIENT_ID });
+    expect(outcome).toEqual({ ok: true, body: { conversationId: SAVED_CONV, reply: "Saved." } });
+    expect(answer).not.toHaveBeenCalled();
+    expect(traceReply).not.toHaveBeenCalled();
+  });
+
+  it("the 23505 race path still traces its model call, under the saved conversation", async () => {
+    findChatTurn
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ conversationId: SAVED_CONV, reply: "Saved." });
+    saveChatTurn.mockRejectedValueOnce(new DuplicateChatTurnError());
+    const outcome = await chat({ clientMessageId: CLIENT_ID });
+    expect(outcome).toEqual({ ok: true, body: { conversationId: SAVED_CONV, reply: "Saved." } });
+    expect(traceReply).toHaveBeenCalledTimes(1);
+    expect(traceReply).toHaveBeenCalledWith(
+      expect.objectContaining({ conversationId: SAVED_CONV, ok: true }),
+    );
   });
 });

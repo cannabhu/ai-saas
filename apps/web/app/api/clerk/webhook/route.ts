@@ -1,6 +1,11 @@
 import type { NextRequest } from "next/server";
 import { verifyWebhook, type WebhookEvent } from "@clerk/nextjs/webhooks";
-import { applyPlanChange, planChangeFromEvent } from "../../../../lib/billing";
+import {
+  ClerkBillingError,
+  applyPlanChange,
+  fetchCurrentPlan,
+  planTriggerFromEvent,
+} from "../../../../lib/billing";
 import { PRODUCT_EVENTS } from "../../../../lib/posthog/events";
 import { trackServerEvent } from "../../../../lib/posthog/track";
 import { errorResponse } from "../../../../lib/projects/http";
@@ -10,8 +15,11 @@ import { errorResponse } from "../../../../lib/projects/http";
  *
  * 1. The Svix signature is verified (CLERK_WEBHOOK_SIGNING_SECRET) before anything
  *    in the body is read. Missing or bad → 400, nothing written.
- * 2. Only Pro subscription items count (see planChangeFromEvent); everything else → 200.
- * 3. A failed write → 500, so Clerk retries. The write is idempotent.
+ * 2. Only Pro subscription item active/ended events count (see planTriggerFromEvent);
+ *    everything else → 200 with no Clerk call.
+ * 3. The event is only a trigger: Clerk doesn't guarantee delivery order, so the
+ *    plan is read fresh from Clerk's Billing API and that is what's written.
+ * 4. A failed Clerk read or write → 500, so Clerk retries. The write is idempotent.
  */
 export async function POST(request: NextRequest): Promise<Response> {
   if (!process.env.CLERK_WEBHOOK_SIGNING_SECRET) {
@@ -29,10 +37,12 @@ export async function POST(request: NextRequest): Promise<Response> {
     return errorResponse("validation_failed", "Invalid webhook signature.");
   }
 
-  const change = planChangeFromEvent(event);
-  if (!change) return Response.json({ received: true });
+  const trigger = planTriggerFromEvent(event);
+  if (!trigger) return Response.json({ received: true });
 
   try {
+    const plan = await fetchCurrentPlan(trigger.clerkUserId);
+    const change = { clerkUserId: trigger.clerkUserId, plan };
     const { changed } = await applyPlanChange(change);
     if (changed && change.plan === "pro") {
       trackServerEvent(PRODUCT_EVENTS.upgraded, () => ({
@@ -42,6 +52,12 @@ export async function POST(request: NextRequest): Promise<Response> {
     }
     return Response.json({ received: true });
   } catch (error) {
+    if (error instanceof ClerkBillingError) {
+      // Names only: Clerk's error can carry the subscription or user payload.
+      const cause = error.cause instanceof Error ? error.cause.name : "";
+      console.error("[POST /api/clerk/webhook] plan read failed", event.type, error.name, cause);
+      return errorResponse("internal", "Could not read the plan. Clerk will retry.");
+    }
     console.error(
       "[POST /api/clerk/webhook] plan sync failed",
       event.type,

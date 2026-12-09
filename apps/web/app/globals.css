@@ -48,8 +48,15 @@
   color-scheme: light;
 }
 
-/* Dark set: the landing page. */
+/*
+ * Dark set: the landing page, sign-in/up and the dark dashboard.
+ * The root takes it too when the page's wrapper asks for a dark canvas
+ * (`data-canvas="dark"`: landing, auth shell, dark dashboard). CSS only, so it's right
+ * from the first paint without JS, and it follows client navigation and the dashboard
+ * toggle live. /embed has no data-canvas, so its root keeps the light set as before.
+ */
 .dark,
+:root:has([data-canvas="dark"]),
 [data-theme="dark"] {
   --aw-background: #050505;
   --aw-foreground: #fafafa;
@@ -111,6 +118,20 @@
   /* Blur (backdrop-blur-glass, backdrop-blur-glass-strong) */
   --blur-glass: 16px;
   --blur-glass-strong: 28px;
+}
+
+/*
+ * The canvas: what overscroll and anything outside the page's wrapper show. It uses
+ * the root's tokens (above), so it matches the page. Pages with a canvas don't
+ * rubber-band past their header and footer; /embed (no data-canvas) is untouched.
+ */
+html {
+  background-color: var(--aw-background);
+}
+
+:root:has([data-canvas]),
+:root:has([data-canvas]) body {
+  overscroll-behavior-y: none;
 }
 
 body {

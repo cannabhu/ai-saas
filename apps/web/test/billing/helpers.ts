@@ -162,3 +162,14 @@ export function fakeAccountsDb() {
     },
   };
 }
+
+/** A Clerk subscription as getUserBillingSubscription returns it (the fields we read). */
+export function subscription(...items: { slug: string; status: string }[]) {
+  return {
+    subscriptionItems: items.map(({ slug, status }) => ({ status, plan: { slug } })),
+  };
+}
+/** Clerk's view of a user on Pro: an active Pro item. */
+export const proSub = () => subscription({ slug: "pro", status: "active" });
+/** Clerk's view of a user on the free default plan. */
+export const freeSub = () => subscription({ slug: "free_user", status: "active" });

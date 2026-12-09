@@ -13,7 +13,17 @@ import { getVisitorId } from "./visitor-id";
 /** Show the characters-left counter once the message is this close to the limit. */
 export const COUNTER_THRESHOLD = 100;
 
-type ChatMessage = { id: string; role: "visitor" | "bot"; body: string; error?: boolean };
+/** A visitor message whose reply failed with "failed": what Retry resends. */
+type RetryTarget = { message: string; clientMessageId: string };
+
+type ChatMessage = {
+  id: string;
+  role: "visitor" | "bot";
+  body: string;
+  error?: boolean;
+  /** Set on a "failed" error bubble: Retry resends this, with the same id. */
+  retry?: RetryTarget;
+};
 
 export type ChatPanelProps = {
   publicKey: string;
@@ -75,6 +85,46 @@ export function ChatPanel({
   const canSend = !typing && trimmed.length > 0 && trimmed.length <= MAX_MESSAGE_LENGTH;
   const remaining = MAX_MESSAGE_LENGTH - draft.length;
 
+  /**
+   * Asks for the reply to one visitor message, reusing its clientMessageId (§6.6).
+   * Resolves with the bubble to show: the reply, or a friendly error. A "failed"
+   * error carries what Retry needs; other errors (rate_limited, quota_exceeded,
+   * message_blocked) don't, since resending can't help.
+   */
+  async function ask(target: RetryTarget): Promise<ChatMessage> {
+    const visitor = visitorId.current ?? getVisitorId();
+    try {
+      const res = await getReply({
+        key: publicKey,
+        visitorId: visitor,
+        conversationId: conversationId.current,
+        message: target.message,
+        clientMessageId: target.clientMessageId,
+      });
+      conversationId.current = res.conversationId;
+      saveConversationId(publicKey, visitor, res.conversationId);
+      return { id: uuid(), role: "bot", body: res.reply };
+    } catch (error) {
+      const failure = error instanceof ChatError ? error.failure : "failed";
+      // not_found here means the fresh-conversation attempt failed too: generic, retriable.
+      const canRetry = failure === "failed" || failure === "not_found";
+      return {
+        id: uuid(),
+        role: "bot",
+        body: friendlyError(failure),
+        error: true,
+        retry: canRetry ? target : undefined,
+      };
+    }
+  }
+
+  function notifyUnread() {
+    if (hidden.current && bridge.current) {
+      unread.current += 1;
+      bridge.current.post({ type: "unread", count: unread.current });
+    }
+  }
+
   async function send(event?: FormEvent) {
     event?.preventDefault();
     if (!canSend) return;
@@ -83,32 +133,30 @@ export function ChatPanel({
     setDraft("");
     setMessages((m) => [...m, { id: sentId, role: "visitor", body }]);
     setTyping(true);
-    const visitor = visitorId.current ?? getVisitorId();
-    let reply: ChatMessage;
-    try {
-      const res = await getReply({
-        key: publicKey,
-        visitorId: visitor,
-        conversationId: conversationId.current,
-        message: body,
-      });
-      conversationId.current = res.conversationId;
-      saveConversationId(publicKey, visitor, res.conversationId);
-      reply = { id: uuid(), role: "bot", body: res.reply };
-    } catch (error) {
-      // The message wasn't answered: take it back out of the list and put the
-      // text back in the input (unless the visitor already typed something new).
+    const bubble = await ask({ message: body, clientMessageId: uuid() });
+    if (bubble.error && !bubble.retry) {
+      // Not answered, and resending can't help: take the message back out of the
+      // list and put the text back in the input (unless the visitor typed something new).
+      // A "failed" message stays, with a Retry link that resends it under the same id.
       setMessages((m) => m.filter((x) => x.id !== sentId));
       setDraft((current) => (current === "" ? body : current));
-      const failure = error instanceof ChatError ? error.failure : null;
-      reply = { id: uuid(), role: "bot", body: friendlyError(failure), error: true };
     }
     setTyping(false);
-    setMessages((m) => [...m, reply]);
-    if (hidden.current && bridge.current) {
-      unread.current += 1;
-      bridge.current.post({ type: "unread", count: unread.current });
-    }
+    setMessages((m) => [...m, bubble]);
+    notifyUnread();
+  }
+
+  /**
+   * Resends a failed message with the same clientMessageId. The answer (or a new
+   * error) takes the error bubble's place, even if the visitor sent more since.
+   */
+  async function retry(errorBubble: ChatMessage) {
+    if (typing || !errorBubble.retry) return;
+    setTyping(true);
+    const bubble = await ask(errorBubble.retry);
+    setTyping(false);
+    setMessages((m) => m.map((x) => (x.id === errorBubble.id ? bubble : x)));
+    notifyUnread();
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -186,6 +234,19 @@ export function ChatPanel({
           >
             <span className="sr-only">{m.role === "visitor" ? "You: " : "Reply: "}</span>
             {m.body}
+            {m.retry ? (
+              <>
+                {" "}
+                <button
+                  type="button"
+                  onClick={() => void retry(m)}
+                  disabled={typing}
+                  className="font-medium text-foreground underline underline-offset-2 hover:opacity-80 focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  Retry
+                </button>
+              </>
+            ) : null}
           </li>
         ))}
         {typing ? (

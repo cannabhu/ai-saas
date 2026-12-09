@@ -485,9 +485,10 @@ describe("function security", () => {
     }>(
       `select proname, prosecdef, proconfig from pg_proc
        where proname in ('create_project', 'reserve_knowledge_source', 'consume_message',
-                         'save_chat_turn', 'match_chunks', 'owner_activity')`,
+                         'save_chat_turn', 'match_chunks', 'owner_activity', 'find_chat_turn')`,
     );
-    expect(rows).toHaveLength(6);
+    // save_chat_turn has two overloads (5 and 6 args) until the 5-arg one is dropped.
+    expect(rows).toHaveLength(8);
     for (const row of rows) {
       expect(row.prosecdef, row.proname).toBe(false);
       expect(row.proconfig, row.proname).toContain('search_path=""');

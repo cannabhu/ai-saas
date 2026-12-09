@@ -145,6 +145,7 @@ export type Database = {
       messages: {
         Row: {
           body: string
+          client_message_id: string | null
           conversation_id: string
           created_at: string
           id: string
@@ -153,6 +154,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           body: string
+          client_message_id?: string | null
           conversation_id: string
           created_at?: string
           id?: string
@@ -160,6 +162,7 @@ export type Database = {
         }
         Update: {
           body?: string
+          client_message_id?: string | null
           conversation_id?: string
           created_at?: string
           id?: string
@@ -327,6 +330,17 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      find_chat_turn: {
+        Args: {
+          p_client_message_id: string
+          p_project_id: string
+          p_visitor_id: string
+        }
+        Returns: {
+          conversation_id: string
+          reply: string
+        }[]
+      }
       match_chunks: {
         Args: {
           p_match_count: number
@@ -370,16 +384,28 @@ export type Database = {
           source_id: string
         }[]
       }
-      save_chat_turn: {
-        Args: {
-          p_bot_reply: string
-          p_conversation_id: string
-          p_project_id: string
-          p_visitor_id: string
-          p_visitor_message: string
-        }
-        Returns: string
-      }
+      save_chat_turn:
+        | {
+            Args: {
+              p_bot_reply: string
+              p_conversation_id: string
+              p_project_id: string
+              p_visitor_id: string
+              p_visitor_message: string
+            }
+            Returns: string
+          }
+        | {
+            Args: {
+              p_bot_reply: string
+              p_client_message_id: string
+              p_conversation_id: string
+              p_project_id: string
+              p_visitor_id: string
+              p_visitor_message: string
+            }
+            Returns: string
+          }
     }
     Enums: {
       [_ in never]: never

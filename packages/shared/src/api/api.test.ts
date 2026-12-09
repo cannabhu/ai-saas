@@ -43,6 +43,8 @@ const cases: { name: string; schema: z.ZodType; valid: unknown; invalid: unknown
       { key: "bad", visitorId: VISITOR, message: "hi" },
       { key: KEY, visitorId: "a b", message: "hi" },
       { key: KEY, visitorId: VISITOR, conversationId: "1", message: "hi" },
+      { key: KEY, visitorId: VISITOR, message: "hi", clientMessageId: "not-a-uuid" },
+      { key: KEY, visitorId: VISITOR, message: "hi", clientMessageId: 42 },
     ],
   },
   {
@@ -116,6 +118,26 @@ describe.each(cases)("$name", ({ schema, valid, invalid }) => {
 
   it.each(invalid.map((value) => [value]))("rejects %j", (value) => {
     expect(schema.safeParse(value).success).toBe(false);
+  });
+});
+
+describe("POST /api/widget/chat clientMessageId", () => {
+  const base = { key: KEY, visitorId: VISITOR, message: "hi" };
+
+  it("accepts a UUID and keeps it", () => {
+    const parsed = widgetChatInputSchema.parse({ ...base, clientMessageId: UUID });
+    expect(parsed.clientMessageId).toBe(UUID);
+  });
+
+  it("still accepts a request without one (older embed builds)", () => {
+    const parsed = widgetChatInputSchema.parse(base);
+    expect(parsed.clientMessageId).toBeUndefined();
+  });
+
+  it("rejects a bad one", () => {
+    expect(widgetChatInputSchema.safeParse({ ...base, clientMessageId: "abc" }).success).toBe(
+      false,
+    );
   });
 });
 
